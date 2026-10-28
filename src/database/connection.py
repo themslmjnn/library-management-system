@@ -8,15 +8,11 @@ from src.core.config import settings
 
 engine = create_async_engine(
     url=settings.DB_URL,
-    echo=False,
-    pool_size=10,
-    max_overflow=20,
-    pool_timeout=30,
-    pool_recycle=1800,
     pool_pre_ping=True,
+    pool_timeout=30,
 )
 
-AsyncSessionLocal = async_sessionmaker(
+async_session_factory = async_sessionmaker(
     bind=engine,
     class_=AsyncSession,
     expire_on_commit=False,
@@ -31,9 +27,9 @@ class Base(DeclarativeBase):
         server_default=func.now(),
         nullable=False,
     )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now(),
-        nullable=False,
-    )
+
+
+async def dispose_engine() -> None:
+    """Dispose the engine connection pool. Called during lifespan shutdown."""
+
+    await engine.dispose()
