@@ -1,18 +1,18 @@
-# 1. tests/conftest.py
+from collections.abc import AsyncIterator, Iterator
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import pytest_asyncio
-import redis.asyncio as aioredis
 from httpx import ASGITransport, AsyncClient
+from redis.asyncio import Redis
 from sqlalchemy import NullPool, create_engine
+from sqlalchemy.engine import URL
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-import src.core.cache as cache_module
 from src.auth.schemas import CreateAccessTokenRequest
 from src.core.config import settings
-from src.core.dependencies import get_db
-from src.core.limiter import ip_limiter
+from src.core.dependencies import get_db_session
+from src.core.redis import close_redis, init_redis
 from src.core.security import create_access_token
 from src.database import Base
 from src.main import app
@@ -28,62 +28,103 @@ from tests.factories import (
     make_user,
 )
 
-ASYNC_DB_URL = (
-    f"postgresql+asyncpg://{settings.DB_USER}:{settings.DB_PASSWORD}"
-    f"@{settings.DB_HOST}:{settings.DB_PORT}/{settings.DB_NAME}"
-)
-
-SYNC_DB_URL = (
-    f"postgresql+psycopg2://{settings.DB_USER}:{settings.DB_PASSWORD}"
-    f"@{settings.DB_HOST}:{settings.DB_PORT}/{settings.DB_NAME}"
+SYNC_DB_URL = URL.create(
+    "postgresql+psycopg2",
+    username=settings.DB_USER,
+    password=settings.DB_PASSWORD,
+    host=settings.DB_HOST,
+    port=settings.DB_PORT,
+    database=settings.DB_NAME,
 )
 
 test_engine = create_async_engine(
-    url=ASYNC_DB_URL,
+    settings.DATABASE_URL,
     poolclass=NullPool,
 )
 
 
 @pytest.fixture(scope="session", autouse=True)
-def create_tables():
+def _guard_test_environment() -> None:
+    problems: list[str] = []
+
+    if settings.ENVIRONMENT != "test":
+        problems.append(f"ENVIRONMENT is '{settings.ENVIRONMENT}', expected 'test'")
+
+    if settings.REDIS_DB != 1:
+        problems.append(f"REDIS_DB is {settings.REDIS_DB}, expected 1 for tests")
+
+    if problems:
+        pytest.exit(
+            "Refusing to run tests: " + "; ".join(problems),
+            returncode=2,
+        )
+
+
+@pytest.fixture(scope="session")
+def create_tables(_guard_test_environment: None) -> Iterator[None]:
     sync_engine = create_engine(SYNC_DB_URL)
-    Base.metadata.create_all(sync_engine)
 
-    yield
+    try:
+        Base.metadata.create_all(sync_engine)
 
-    Base.metadata.drop_all(sync_engine)
-    sync_engine.dispose()
+        yield
+
+    finally:
+        Base.metadata.drop_all(sync_engine)
+
+        sync_engine.dispose()
 
 
-@pytest_asyncio.fixture(scope="function")
-async def test_db():
+@pytest_asyncio.fixture
+async def db_test_session(create_tables: None) -> AsyncIterator[AsyncSession]:
     async with test_engine.connect() as conn:
-        await conn.begin()
+        outer = await conn.begin()
 
         session = AsyncSession(
             bind=conn,
             expire_on_commit=False,
+            autoflush=False,
+            join_transaction_mode="create_savepoint",
         )
 
-        async def override_get_db():
+        async def override_get_db_session() -> AsyncIterator[AsyncSession]:
             yield session
 
-        app.dependency_overrides[get_db] = override_get_db
+        app.dependency_overrides[get_db_session] = override_get_db_session
 
         try:
             yield session
+
         finally:
-            try:
-                await session.close()
-                await conn.rollback()
-            except Exception as e:
-                print(f"Teardown error: {e}")
-            finally:
-                app.dependency_overrides.clear()
+            app.dependency_overrides.pop(get_db_session, None)
+
+            await session.close()
+            await outer.rollback()
 
 
-@pytest_asyncio.fixture(scope="function")
-async def client(test_db):
+@pytest_asyncio.fixture
+async def redis_client() -> AsyncIterator[Redis]:
+    app.state.settings = settings
+
+    await init_redis(app)
+
+    client: Redis = app.state.redis
+
+    try:
+        await client.flushdb()
+
+        yield client
+
+    finally:
+        await close_redis(app)
+
+        del app.state.redis
+
+
+@pytest_asyncio.fixture
+async def client(
+    db_test_session: AsyncSession, redis_client: Redis
+) -> AsyncIterator[AsyncClient]:
     async with AsyncClient(
         transport=ASGITransport(app=app),
         base_url="http://test",
@@ -94,33 +135,6 @@ async def client(test_db):
 @pytest.fixture
 def mock_response():
     return MagicMock()
-
-
-@pytest.fixture(scope="function", autouse=True)
-def reset_rate_limiter():
-    ip_limiter._storage.reset()
-
-    yield
-
-
-@pytest_asyncio.fixture(scope="function", autouse=True)
-async def flush_cache():
-    fresh_client = aioredis.Redis(
-        host=settings.REDIS_HOST,
-        port=settings.REDIS_PORT,
-        password=settings.REDIS_PASSWORD or None,
-        db=settings.REDIS_DB,
-        decode_responses=True,
-    )
-
-    cache_module.redis_client = fresh_client
-
-    await fresh_client.flushdb()
-
-    yield
-
-    await fresh_client.flushdb()
-    await fresh_client.aclose()
 
 
 async def make_auth_header(test_db: AsyncSession, user: User) -> dict:
