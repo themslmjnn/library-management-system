@@ -1,40 +1,60 @@
-from pydantic import field_validator, model_validator
+import os
+from typing import Annotated, Literal
+from urllib.parse import quote
+
+from pydantic import Field, StringConstraints, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ALGORITHM = "HS256"
+_ENV = os.getenv("ENVIRONMENT", "development")
+_ENV_FILE = ".env.test" if _ENV == "test" else ".env"
+
+NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 class Settings(BaseSettings):
-    DB_HOST: str
-    DB_PORT: int
-    DB_USER: str
-    DB_PASSWORD: str
-    DB_NAME: str
+    model_config = SettingsConfigDict(
+        env_file=_ENV_FILE,
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+        extra="ignore",
+        env_ignore_empty=True,
+    )
 
+    ENVIRONMENT: Literal["development", "test"]
+
+    APP_NAME: str = "Meridian AMS"
+    APP_URL: str = "http://localhost:8000"
+
+    DB_HOST: NonEmptyStr
+    DB_PORT: int = Field(ge=1, le=65535, default=5432)
+    DB_USER: NonEmptyStr
+    DB_PASSWORD: str
+    DB_NAME: NonEmptyStr
+
+    REDIS_HOST: NonEmptyStr = "localhost"
+    REDIS_PORT: int = Field(ge=1, le=65535, default=6379)
+    REDIS_PASSWORD: str | None = None
+    REDIS_DB: int = Field(ge=0)
+
+    JWT_ALGORITHM = "HS256"
     JWT_SECRET_KEY: str
 
-    ACCESS_TOKEN_EXPIRES_MINUTES: int = 15
-    REFRESH_TOKEN_EXPIRES_DAYS: int = 7
-    INVITE_TOKEN_EXPIRES_HOURS: int = 24
-    ACTIVATION_CODE_EXPIRES_MINUTES: int = 15
-    RESET_PASSWORD_EXPIRES_MINUTES: int = 15
-    EMAIL_CHANGE_CODE_EXPIRES_MINUTES: int = 15
+    ACCESS_TOKEN_EXPIRES_MINUTES: int = Field(ge=15, le=30, default=15)
+    REFRESH_TOKEN_EXPIRES_DAYS: int = Field(ge=7, le=30, default=7)
 
-    ENVIRONMENT: str = "development"
+    ACTIVATION_TOKEN_EXPIRES_HOURS: int = Field(ge=1, le=168, default=48)
+    EMAIL_CHANGE_TOKEN_EXPIRES_MINUTES: int = Field(ge=1, le=60, default=15)
+    RESET_PASSWORD_TOKEN_EXPIRES_MINUTES: int = Field(ge=1, le=120, default=60)
 
-    REDIS_HOST: str = "localhost"
-    REDIS_PORT: int = 6379
-    REDIS_PASSWORD: str = ""
-    REDIS_DB: int = 0
+    EMAIL_WORKER_INTERVAL: int = Field(ge=1, default=60)
+    EMAIL_WORKER_BATCH_SIZE: int = Field(ge=1, le=100, default=10)
 
-    RESEND_API_KEY: str
-    MAIL_FROM: str = "onboarding@resend.dev"
-    MAIL_FROM_NAME: str = "Library Management System"
-
+    MAIL_FROM: str = "noreply@meridian.local"
+    MAIL_FROM_NAME: str = "Avesto LMS"
     MAILTRAP_HOST: str = "sandbox.smtp.mailtrap.io"
-    MAILTRAP_PORT: int = 587
-    MAILTRAP_USERNAME: str
-    MAILTRAP_PASSWORD: str
+    MAILTRAP_PORT: int = Field(ge=1, le=65535, default=587)
+    MAILTRAP_USERNAME: str | None = None
+    MAILTRAP_PASSWORD: str | None = None
 
     @field_validator("JWT_SECRET_KEY")
     @classmethod
@@ -43,86 +63,26 @@ class Settings(BaseSettings):
             raise ValueError("JWT_SECRET_KEY must be at least 32 characters")
         return v
 
-    @field_validator("DB_PORT")
-    @classmethod
-    def validate_db_port(cls, v: int) -> int:
-        if not (1 <= v <= 65535):
-            raise ValueError(f"DB_PORT must be between 1 and 65535, got {v}")
-        return v
+    @property
+    def DATABASE_URL(self) -> str:
+        """Async SQLAlchemy URL. Computed on access; credentials are percent-encoded."""
 
-    @field_validator("REDIS_PORT")
-    @classmethod
-    def validate_redis_port(cls, v: int) -> int:
-        if not (1 <= v <= 65535):
-            raise ValueError(f"REDIS_PORT must be between 1 and 65535, got {v}")
-        return v
-
-    @field_validator("DB_HOST", "REDIS_HOST")
-    @classmethod
-    def validate_host_not_empty(cls, v: str) -> str:
-        if not v.strip():
-            raise ValueError("Host cannot be empty or whitespace")
-        return v
-
-    @field_validator("DB_NAME", "DB_USER")
-    @classmethod
-    def validate_db_identifiers(cls, v: str) -> str:
-        if not v.strip():
-            raise ValueError("Database name and user cannot be empty")
-        return v
-
-    @field_validator("ENVIRONMENT")
-    @classmethod
-    def validate_environment(cls, v: str) -> str:
-        allowed = {"development", "production", "test"}
-        if v not in allowed:
-            raise ValueError(f"ENVIRONMENT must be one of {allowed}, got '{v}'")
-        return v
-
-    @field_validator("ACCESS_TOKEN_EXPIRES_MINUTES")
-    @classmethod
-    def validate_access_token_expiry(cls, v: int) -> int:
-        if v < 1:
-            raise ValueError("ACCESS_TOKEN_EXPIRES_MINUTES must be at least 1")
-        if v > 15:
-            raise ValueError("ACCESS_TOKEN_EXPIRES_MINUTES should not exceed 15")
-        return v
-
-    @field_validator("REFRESH_TOKEN_EXPIRES_DAYS")
-    @classmethod
-    def validate_refresh_token_expiry(cls, v: int) -> int:
-        if v < 1:
-            raise ValueError("REFRESH_TOKEN_EXPIRES_DAYS must be at least 1")
-        if v > 90:
-            raise ValueError("REFRESH_TOKEN_EXPIRES_DAYS should not exceed 90")
-        return v
-
-    @model_validator(mode="after")
-    def validate_db_password_in_production(self) -> "Settings":
-        if self.ENVIRONMENT == "production" and not self.DB_PASSWORD:
-            raise ValueError("DB_PASSWORD cannot be empty in production")
-        if self.ENVIRONMENT == "production" and self.DB_HOST in (
-            "localhost",
-            "127.0.0.1",
-        ):
-            raise ValueError("DB_HOST is set to localhost in production")
-        return self
+        return (
+            f"postgresql+asyncpg://{quote(self.DB_USER, safe='')}"
+            f":{quote(self.DB_PASSWORD.get_secret_value(), safe='')}"
+            f"@{self.DB_HOST}:{self.DB_PORT}/{quote(self.DB_NAME, safe='')}"
+        )
 
     @property
-    def DB_URL(self):
-        return f"postgresql+asyncpg://{self.DB_USER}:{self.DB_PASSWORD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
+    def REDIS_URL(self) -> str:
+        """Redis URL. Computed on access; password is percent-encoded."""
 
-    @property
-    def cookie_secure(self) -> bool:
-        return self.ENVIRONMENT == "production"
+        if self.REDIS_PASSWORD:
+            password = quote(self.REDIS_PASSWORD.get_secret_value(), safe="")
 
-    @property
-    def APP_URL(self) -> str:
-        if self.ENVIRONMENT == "production":
-            return "https://lms.com"
-        return "http://localhost:8000"
+            return f"redis://:{password}@{self.REDIS_HOST}:{self.REDIS_PORT}/{self.REDIS_DB}"
 
-    model_config = SettingsConfigDict(env_file=".env")
+        return f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}/{self.REDIS_DB}"
 
 
 settings = Settings()
