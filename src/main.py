@@ -2,19 +2,14 @@ import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from slowapi import _rate_limit_exceeded_handler
-from slowapi.errors import RateLimitExceeded
-from slowapi.middleware import SlowAPIMiddleware
 
 from src.auth.router import router as auth_router
 from src.books.router import router as book_router
-from src.core.cache import redis_client
 from src.core.config import settings
 from src.core.email_worker import run_email_worker
-from src.core.limiter import ip_limiter
 from src.core.logging import get_logger, setup_logging
+from src.core.redis import close_redis, init_redis
 from src.email.router import router as email_router
 from src.inventories.router import router as inventory_router
 from src.loans.router import router as loan_staff_router
@@ -32,13 +27,12 @@ logger = get_logger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
-        await redis_client.ping()
+        await init_redis(app)
 
-        logger.info("redis_connected")
-    except Exception as e:
+    except Exception as exc:
         logger.warning(
             "redis_unavailable",
-            error=str(e),
+            error=str(exc),
         )
 
     email_worker_task = asyncio.create_task(run_email_worker())
@@ -48,28 +42,22 @@ async def lifespan(app: FastAPI):
     yield
 
     email_worker_task.cancel()
+
     try:
         await email_worker_task
-    except (asyncio.CancelledError, Exception):
+
+    except asyncio.CancelledError:
         logger.info("email_worker_stopped")
-        raise
 
-    await redis_client.aclose()
-
-    logger.info("redis_disconnected")
+    await close_redis(app)
 
 
 app = FastAPI(
-    title="Library Management System",
+    title=settings.APP_NAME,
     lifespan=lifespan,
-    docs_url=None if settings.ENVIRONMENT == "production" else "/docs",
-    redoc_url=None if settings.ENVIRONMENT == "production" else "/redoc",
 )
 
-app.state.limiter = ip_limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
-app.add_middleware(SlowAPIMiddleware)
-
+app.state.settings = settings
 
 app.include_router(auth_router)
 app.include_router(user_router_public)
@@ -81,14 +69,6 @@ app.include_router(loan_router_public)
 app.include_router(loan_staff_router)
 app.include_router(email_router)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-    expose_headers=["*"],
-)
 
 EXCEPTION_STATUS_MAP = {
     exc.UserNotFoundError: 404,
@@ -130,7 +110,8 @@ EXCEPTION_STATUS_MAP = {
 
 @app.exception_handler(exc.AppException)
 async def app_exception_handler(
-    request: Request, exc: exc.AppException
+    request: Request,
+    exc: exc.AppException,
 ) -> JSONResponse:
     status_code = EXCEPTION_STATUS_MAP.get(type(exc), 500)
 
@@ -141,12 +122,15 @@ async def app_exception_handler(
 
 
 @app.exception_handler(Exception)
-async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    logger.error(
+async def unhandled_exception_handler(
+    request: Request,
+    exc: Exception,
+) -> JSONResponse:
+    logger.exception(
         "unhandled_exception",
-        error=str(exc),
         path=request.url.path,
     )
+
     return JSONResponse(
         status_code=500,
         content={"detail": "An internal error occurred"},
