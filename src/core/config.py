@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     EMAIL_WORKER_INTERVAL: int = Field(ge=1, default=60)
     EMAIL_WORKER_BATCH_SIZE: int = Field(ge=1, le=100, default=10)
 
-    MAIL_FROM: str = "noreply@meridian.local"
+    MAIL_FROM: str = "noreply@avesto.local"
     MAIL_FROM_NAME: str = "Avesto LMS"
     MAILTRAP_HOST: str = "sandbox.smtp.mailtrap.io"
     MAILTRAP_PORT: int = Field(ge=1, le=65535, default=587)
