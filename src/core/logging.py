@@ -8,16 +8,12 @@ from src.core.config import settings
 def setup_logging() -> None:
     log_level = logging.DEBUG if settings.ENVIRONMENT == "development" else logging.INFO
 
-    logging.basicConfig(
-        level=log_level,
-        format="%(message)s",
-    )
-
     shared_processors = [
         structlog.stdlib.add_log_level,
         structlog.stdlib.add_logger_name,
         structlog.processors.TimeStamper(fmt="iso"),
         structlog.processors.StackInfoRenderer(),
+        structlog.processors.format_exc_info,
     ]
 
     structlog.configure(
@@ -31,9 +27,11 @@ def setup_logging() -> None:
     )
 
     formatter = structlog.stdlib.ProcessorFormatter(
-        processor=structlog.dev.ConsoleRenderer()
-        if settings.ENVIRONMENT == "development"
-        else structlog.processors.JSONRenderer(),
+        processor=(
+            structlog.dev.ConsoleRenderer()
+            if settings.ENVIRONMENT == "development"
+            else structlog.processors.JSONRenderer()
+        ),
         foreign_pre_chain=shared_processors,
     )
 
@@ -41,6 +39,7 @@ def setup_logging() -> None:
     handler.setFormatter(formatter)
 
     root_logger = logging.getLogger()
+    root_logger.setLevel(log_level)
     root_logger.handlers.clear()
     root_logger.addHandler(handler)
 
