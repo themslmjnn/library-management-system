@@ -84,7 +84,7 @@ class UserAuth(Base):
 
 
 class UserActivation(Base):
-    __tablename__ = "users_activation"
+    __tablename__ = "user_activations"
 
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"),
