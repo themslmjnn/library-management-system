@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, EmailStr, Field, field_serializer, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from src.users.models import UserRole
 from src.utils import validators as field_validators
@@ -67,33 +67,30 @@ class CreateUserPublic(CreateUserBase):
 
 class UserResponseBase(BaseSchema):
     id: int
-    username: str | None = None
     first_name: str
     last_name: str
-    date_of_birth: date
     email: EmailStr
     phone_number: str
+
+
+class UserResponseAdminDetailed(UserResponseBase):
+    username: str
+    date_of_birth: date | None
     created_at: datetime
-
-    @field_serializer("created_at")
-    def serialize_created_at(self, value: datetime) -> str:
-        return value.strftime("%d %b %Y, %H:%M")
-
-
-class UserResponseAdmin(UserResponseBase):
     role: UserRole
     is_active: bool
     created_by: int | None = None
-    updated_at: datetime
-
-    @field_serializer("updated_at")
-    def serialize_updated_at(self, value: datetime) -> str:
-        return value.strftime("%d %b %Y, %H:%M")
 
 
-class UserResponseStaff(UserResponseBase):
+class UserResponseStaffDetailed(UserResponseBase):
     role: UserRole
     is_active: bool
+
+
+class UserResponseMeDetailed(UserResponseBase):
+    username: str
+    date_of_birth: date | None
+    created_at: datetime
 
 
 class UpdateUser(BaseModel):
