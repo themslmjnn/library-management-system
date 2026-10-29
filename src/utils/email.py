@@ -397,19 +397,10 @@ async def send_account_activation_email(email: str) -> None:
         </html>
     """
 
-    text = (
-        "Library Management System.\n\n"
-        "An administrator has activated your account. "
-        "You can now log in and access the system.\n\n"
-        f"Log in at: {login_link}\n\n"
-        "If you were not expecting this, contact your administrator."
-    )
-
-    await send(
-        subject="Your Library account has been activated",
+    await send_email(
+        subject="Your Avesto LMS Account has been activated",
         to_email=email,
         html_body=html,
-        text_body=text,
     )
 
 
