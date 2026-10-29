@@ -92,8 +92,8 @@ class UserActivation(Base):
         unique=True,
     )
 
-    account_activation_code_hash: Mapped[str | None] = mapped_column(nullable=True)
-    account_activation_code_expires_at: Mapped[datetime | None] = mapped_column(
+    activation_code_hash: Mapped[str | None] = mapped_column(nullable=True)
+    activation_code_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
 
