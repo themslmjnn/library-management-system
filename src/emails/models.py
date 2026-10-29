@@ -14,7 +14,6 @@ class Email(Base):
     recipient: Mapped[str] = mapped_column(String(100), nullable=False)
     subject: Mapped[str] = mapped_column(String(200), nullable=False)
     html_body: Mapped[str] = mapped_column(Text, nullable=False)
-    text_body: Mapped[str] = mapped_column(Text, nullable=False)
     email_type: Mapped[EmailType] = mapped_column(SQLEnum(EmailType), nullable=False)
     status: Mapped[str] = mapped_column(
         SQLEnum(EmailSendingStatus),
