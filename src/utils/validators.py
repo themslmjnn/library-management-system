@@ -1,4 +1,3 @@
-import re
 from datetime import date
 
 from pydantic_core import PydanticCustomError
@@ -60,13 +59,39 @@ def validate_date_of_birth(birth_date: date) -> date:
             "date_of_birth_too_young",
             "User must be at least 12 years old",
         )
-    if age > 120:
+    if age > 90:
         raise PydanticCustomError(
-            "date_of_birth_invalid",
-            "Please enter a valid date of birth",
+            "date_of_birth_too_old",
+            "User must be under 90 years old",
         )
 
     return birth_date
+
+
+def validate_phone_number(phone_number: str) -> str:
+    phone_number = phone_number.strip()
+
+    if not phone_number.startswith("+"):
+        raise PydanticCustomError(
+            "phone_number_invalid_format",
+            "Phone number must start with '+'",
+        )
+
+    if not all(char.isdigit() or char == " " for char in phone_number[1:]):
+        raise PydanticCustomError(
+            "phone_number_invalid_format",
+            "Phone number may contain only digits and spaces after '+'",
+        )
+
+    digit_count = sum(char.isdigit() for char in phone_number)
+
+    if not 7 <= digit_count <= 15:
+        raise PydanticCustomError(
+            "phone_number_invalid_length",
+            "Phone number must contain between 7 and 15 digits",
+        )
+
+    return phone_number
 
 
 def validate_password(password: str) -> str:
@@ -89,63 +114,3 @@ def validate_password(password: str) -> str:
         )
 
     return password
-
-
-# PHONE NUMBER
-
-# Accepts:
-#   +992 123 456 789
-#   +15550001234
-#   +44-20-7946-0958
-#   (123) 456-7890       ← US local format
-#   123 456 7890
-# Rejects:
-#   letters, symbols other than +, -, (, ), space
-#   fewer than 7 digits or more than 15 digits (ITU-T E.164 standard)
-
-_PHONE_RE = re.compile(r"^[+\d][\d\s\-().]{5,19}$")
-_DIGIT_RE = re.compile(r"\d")
-
-
-def validate_phone_number(phone_number: str) -> str:
-    phone_number = phone_number.strip()
-
-    if not _PHONE_RE.match(phone_number):
-        raise PydanticCustomError(
-            "phone_number_invalid_format",
-            "Phone number contains invalid characters",
-        )
-
-    digit_count = len(_DIGIT_RE.findall(phone_number))
-
-    if digit_count < 7:
-        raise PydanticCustomError(
-            "phone_number_too_short",
-            "Phone number must contain at least 7 digits",
-        )
-    if digit_count > 15:
-        raise PydanticCustomError(
-            "phone_number_too_long",
-            "Phone number must not exceed 15 digits",
-        )
-
-    return phone_number
-
-
-def validate_publishing_date(publishing_date: date | str) -> date:
-    if isinstance(publishing_date, str):
-        try:
-            publishing_date = date.fromisoformat(publishing_date)
-        except ValueError:
-            raise PydanticCustomError(
-                "invalid_date_format",
-                "Publishing date must be a valid date in YYYY-MM-DD format",
-            )
-
-    if publishing_date > date.today():
-        raise PydanticCustomError(
-            "publishing_date_in_future",
-            "Publishing date must be in the past",
-        )
-
-    return publishing_date
