@@ -92,11 +92,6 @@ class UserActivation(Base):
         unique=True,
     )
 
-    invite_token_hash: Mapped[str | None] = mapped_column(nullable=True)
-    invite_token_expires_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-
     account_activation_code_hash: Mapped[str | None] = mapped_column(nullable=True)
     account_activation_code_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
