@@ -21,28 +21,14 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     return bcrypt_context.verify(plain_password, hashed_password)
 
 
-def generate_invite_token() -> tuple[str, str]:
-    raw_invite_token = secrets.token_urlsafe(32)
-    hashed_invite_token = hashlib.sha256(raw_invite_token.encode()).hexdigest()
-
-    return raw_invite_token, hashed_invite_token
-
-
-def verify_invite_token(raw_invite_token: str, hashed_invite_token: str) -> bool:
-    return hmac.compare_digest(
-        hashlib.sha256(raw_invite_token.encode()).hexdigest(),
-        hashed_invite_token,
-    )
-
-
-def generate_account_activation_code() -> tuple[str, str]:
+def generate_activation_code() -> tuple[str, str]:
     raw_activation_code = str(secrets.randbelow(900_000) + 100_000)
     hashed_activation_code = hashlib.sha256(raw_activation_code.encode()).hexdigest()
 
     return raw_activation_code, hashed_activation_code
 
 
-def verify_account_activation_code(
+def verify_activation_code(
     raw_activation_code: str, hashed_activation_code: str
 ) -> bool:
     return hmac.compare_digest(
