@@ -29,7 +29,11 @@ from src.utils.cache_keys import (
     SessionCacheKey,
     UserCacheKey,
 )
-from src.utils.email import build_activation_email
+from src.utils.email import (
+    build_activation_email,
+    send_account_deactivation_email,
+    send_safe,
+)
 from src.utils.enums import EmailSendingStatus, EmailType, UserRole
 from src.utils.exception_constants import HTTP400, HTTP403, HTTP404
 from src.utils.exceptions import (
@@ -188,47 +192,56 @@ class UserServiceAdmin:
 
     @staticmethod
     async def deactivate_user(
-        db: AsyncSession, current_user_id: int, user_id: int
+        db_session: AsyncSession,
+        redis: Redis,
+        actor_id: int,
+        user_id: int,
     ) -> None:
         user = await UserRepositoryBase.get_user_by_id(
-            db, user_id, load_session=True, excluded_roles=SYSTEM_ADMIN_INVISIBLE_ROLES
+            db_session,
+            user_id,
+            load_session=True,
+            excluded_roles=frozenset({UserRole.system_admin}),
         )
-        ensure_exists(user, UserNotFoundError(HTTP404.USER))
+        if user is None:
+            raise UserNotFoundError("User not found")
 
         if not user.is_active:
-            logger.error(
-                "deactivate_user_failed",
+            logger.warning(
+                "user_deactivation_failed",
                 target_user_id=user_id,
-                requested_by=current_user_id,
-                reason="user_is_already_deactivated",
+                requested_by=actor_id,
+                failure_reason="user_is_already_inactive",
             )
 
-            raise UserAlreadyInactiveError("User is already deactivated")
+            raise UserAlreadyInactiveError("User is already inactive")
 
         user.is_active = False
-        user.session.access_token_version += 1
-        user.session.refresh_token_hash = None
-        user.session.refresh_token_family = None
-        user.session.refresh_token_expires_at = None
+        user.user_auth.access_token_version += 1
+        user.user_auth.refresh_token_hash = None
+        user.user_auth.refresh_token_expires_at = None
 
-        await db.commit()
+        await db_session.commit()
 
         asyncio.create_task(
-            email_sender.send_safe(
-                email_sender.send_account_deactivation_email(user.email),
-                email_type="account_deactivation",
+            send_safe(
+                send_account_deactivation_email(user.email),
+                email_type=EmailType.account_deactivation,
             )
         )
 
         await delete_cache(
-            UserCacheKey.user_detail_key_admin(user_id),
+            redis,
             SessionCacheKey.access_token_version_key(user_id),
+            UserCacheKey.user_detail_key_admin(user_id),
+            UserCacheKey.user_detail_key_staff(user_id),
+            UserCacheKey.user_detail_key_me(user_id),
         )
 
         logger.info(
             "user_deactivated",
             target_user_id=user_id,
-            deactivated_by=current_user_id,
+            deactivated_by=actor_id,
         )
 
     @staticmethod
