@@ -15,7 +15,7 @@ class User(Base):
     first_name: Mapped[str] = mapped_column(String(30), index=True, nullable=False)
     last_name: Mapped[str] = mapped_column(String(30), index=True, nullable=False)
 
-    date_of_birth: Mapped[date] = mapped_column(nullable=False)
+    date_of_birth: Mapped[date | None] = mapped_column(nullable=True)
 
     email: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     phone_number: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
