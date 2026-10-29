@@ -4,21 +4,21 @@ from typing import Annotated, AsyncGenerator
 from fastapi import Depends, Query
 from fastapi.security import OAuth2PasswordBearer
 from pydantic import BaseModel
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.redis import get_cache, set_cache
-from src.core.enums import OrderBy
+from src.core.redis import get_cache, get_redis, set_cache
 from src.core.security import decode_access_token
 from src.database.connection import async_session_factory
 from src.users.repository import UserRepositoryBase
 from src.utils.cache_keys import SessionCacheKey
-from src.utils.custom_exceptions import (
+from src.utils.enums import BookCategory, BookSortField, OrderBy, UserRole
+from src.utils.exception_constants import HTTP401, HTTP403
+from src.utils.exceptions import (
     AccessDeniedError,
     AccountInactiveError,
     InvalidAccessTokenError,
 )
-from src.utils.enums import BookCategory, BookSortField, UserRole
-from src.utils.exception_constants import HTTP401, HTTP403
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
@@ -35,6 +35,7 @@ async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
 
 
 db_session_dependency = Annotated[AsyncSession, Depends(get_db_session)]
+redis_dependency = Annotated[Redis, Depends(get_redis)]
 
 
 @dataclass
