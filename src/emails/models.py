@@ -1,7 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text
-from sqlalchemy import Enum as SQLEnum
+from sqlalchemy import DateTime, Enum, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.database.connection import Base
@@ -14,9 +13,9 @@ class Email(Base):
     recipient: Mapped[str] = mapped_column(String(100), nullable=False)
     subject: Mapped[str] = mapped_column(String(200), nullable=False)
     html_body: Mapped[str] = mapped_column(Text, nullable=False)
-    email_type: Mapped[EmailType] = mapped_column(SQLEnum(EmailType), nullable=False)
+    email_type: Mapped[EmailType] = mapped_column(Enum(EmailType), nullable=False)
     status: Mapped[str] = mapped_column(
-        SQLEnum(EmailSendingStatus),
+        Enum(EmailSendingStatus),
         nullable=False,
         default=EmailSendingStatus.pending,
         index=True,
@@ -31,15 +30,7 @@ class Email(Base):
         nullable=True,
         index=True,
     )
-    recipient_user_id: Mapped[int | None] = mapped_column(
-        ForeignKey("users.id", ondelete="SET NULL"),
-        nullable=True,
-        index=True,
-    )
 
     triggered_by_user: Mapped["User | None"] = relationship(
         "User", foreign_keys=[triggered_by]
-    )  # noqa: F821
-    recipient_user: Mapped["User | None"] = relationship(
-        "User", foreign_keys=[recipient_user_id]
     )  # noqa: F821
