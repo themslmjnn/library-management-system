@@ -4,22 +4,20 @@ from datetime import UTC, datetime, timedelta, timezone
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.redis import delete_cache, get_cache, set_cache
 from src.core.config import settings
 from src.core.dependencies import CurrentUser
 from src.core.logging import get_logger
+from src.core.redis import delete_cache, get_cache, set_cache
 from src.core.security import (
-    generate_account_activation_code,
     generate_activation_code,
     generate_email_change_code,
-    generate_invite_token,
     generate_reset_password_token,
     hash_password,
     verify_email_change_code,
     verify_password,
 )
-from src.email.enums import EmailType
-from src.email.repository import PendingEmailRepository
+from src.emails.models import Email
+from src.emails.repository import PendingEmailRepository
 from src.pagination import PaginatedResponse
 from src.users import schemas as user_schemas
 from src.users.models import User, UserActivation, UserSession
@@ -32,19 +30,19 @@ from src.utils.cache_keys import (
     SessionCacheKey,
     UserCacheKey,
 )
-from src.utils.custom_exceptions import (
+from src.utils.email import build_activation_email
+from src.utils.enums import EmailSendingStatus, EmailType, UserRole
+from src.utils.exception_constants import HTTP400, HTTP403, HTTP404
+from src.utils.exceptions import (
     AccessDeniedError,
-    CannotCreateSystemAdminError,
     ExpiredEmailChangeCodeError,
     IncorrectPasswordError,
     InvalidEmailChangeCodeError,
     UserAlreadyActiveError,
     UserAlreadyInactiveError,
     UserNotFoundError,
-    handle_user_integrity_error,
+    handle_user_integrity_errors,
 )
-from src.utils.enums import UserRole
-from src.utils.exception_constants import HTTP400, HTTP403, HTTP404
 from src.utils.helpers import ensure_exists, update_object
 from src.utils.response_messages import PublicMessages
 from src.utils.response_schemas import MessageResponse
@@ -95,19 +93,17 @@ class UserServiceAdmin:
             )
             db_session.add(UserSession(user_id=new_user.id))
 
-            subject, html_body, text_body = email_sender.build_invite_email(
-                raw_activation_code, new_user.email
-            )
+            subject, html_body = build_activation_email(raw_activation_code)
 
-            PendingEmailRepository.add_pending_email(
-                db_session,
-                recipient=new_user.email,
-                subject=subject,
-                html_body=html_body,
-                text_body=text_body,
-                email_type=EmailType.invite,
-                triggered_by=actor_id,
-                recipient_user_id=new_user.id,
+            db_session.add(
+                Email(
+                    recipient=new_user.email,
+                    subject=subject,
+                    html_body=html_body,
+                    email_type=EmailType.invite,
+                    status=EmailSendingStatus.pending,
+                    triggered_by=actor_id,
+                )
             )
 
             await db_session.commit()
@@ -132,7 +128,7 @@ class UserServiceAdmin:
                 requested_by=actor_id,
             )
 
-            handle_user_integrity_error(exc)
+            handle_user_integrity_errors(exc)
 
             raise
 
