@@ -5,10 +5,10 @@ from fastapi import APIRouter, Depends, Path, Request, status
 from src.core.dependencies import (
     db_session_dependency,
     pagination_dependency,
+    redis_dependency,
     require_system_admin,
     require_system_and_library_admin,
 )
-from src.core.enums import OrderBy
 from src.pagination import PaginatedResponse
 from src.users.models import User
 from src.users.schemas import (
@@ -16,9 +16,10 @@ from src.users.schemas import (
     SearchUserAdmin,
     UpdateUser,
     UserResponseAdminDetailed,
+    UserResponseBase,
 )
 from src.users.service import UserServiceAdmin
-from src.utils.enums import UserSortField
+from src.utils.enums import OrderBy, UserSortField
 
 router = APIRouter(
     prefix="/admin/users",
@@ -41,40 +42,34 @@ async def register_user(
 
 @router.get(
     "",
-    response_model=PaginatedResponse[UserResponseAdmin],
+    response_model=PaginatedResponse[UserResponseBase],
     status_code=status.HTTP_200_OK,
 )
-@user_limiter.limit("15/minute")
 async def get_users(
-    request: Request,
-    db: async_db_dependency,
-    _: Annotated[User, Depends(require_system_admin)],
+    db_session: db_session_dependency,
+    _current_user: Annotated[User, Depends(require_system_admin)],
     pagination: pagination_dependency,
     filters: Annotated[SearchUserAdmin, Depends()],
     sort_by: str = UserSortField.created_at,
     order: str = OrderBy.desc,
 ):
     return await UserServiceAdmin.get_users(
-        db,
-        pagination.skip,
-        pagination.limit,
-        filters,
-        sort_by,
-        order,
+        db_session, pagination.skip, pagination.limit, filters, sort_by, order
     )
 
 
 @router.get(
     "/{user_id}",
-    response_model=UserResponseAdmin | dict,
+    response_model=UserResponseAdminDetailed,
     status_code=status.HTTP_200_OK,
 )
 async def get_user_by_id(
-    db: async_db_dependency,
-    _: Annotated[User, Depends(require_system_admin)],
+    db_session: db_session_dependency,
+    redis: redis_dependency,
+    _current_user: Annotated[User, Depends(require_system_admin)],
     user_id: Annotated[int, Path(ge=1)],
 ):
-    return await UserServiceAdmin.get_user_by_id(db, user_id)
+    return await UserServiceAdmin.get_user_by_id(db_session, redis, user_id)
 
 
 @router.patch("/{user_id}/deactivate", status_code=status.HTTP_204_NO_CONTENT)

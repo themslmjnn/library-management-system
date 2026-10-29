@@ -1,6 +1,7 @@
 import asyncio
 from datetime import UTC, datetime, timedelta, timezone
 
+from redis.asyncio import Redis
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,11 +21,9 @@ from src.emails.models import Email
 from src.emails.repository import PendingEmailRepository
 from src.pagination import PaginatedResponse
 from src.users import schemas as user_schemas
-from src.users.models import User, UserActivation, UserSession
-from src.users.repository import (
-    UserRepositoryAdmin,
-    UserRepositoryBase,
-)
+from src.users.models import User, UserActivation, UserAuth
+from src.users.repository import UserRepositoryBase
+from src.users.schemas import UserResponseAdminDetailed
 from src.utils import email as email_sender
 from src.utils.cache_keys import (
     SessionCacheKey,
@@ -91,7 +90,7 @@ class UserServiceAdmin:
                     activation_code_expires_at=activation_code_expires_at,
                 )
             )
-            db_session.add(UserSession(user_id=new_user.id))
+            db_session.add(UserAuth(user_id=new_user.id))
 
             subject, html_body = build_activation_email(raw_activation_code)
 
@@ -134,7 +133,7 @@ class UserServiceAdmin:
 
     @staticmethod
     async def get_users(
-        db: AsyncSession,
+        db_session: AsyncSession,
         skip: int,
         limit: int,
         filters: user_schemas.SearchUserAdmin,
@@ -142,8 +141,14 @@ class UserServiceAdmin:
         order: str,
     ) -> PaginatedResponse:
 
-        users, total = await UserRepositoryAdmin.get_users_admin(
-            db, skip, limit, filters, sort_by, order
+        users, total = await UserRepositoryBase.get_users(
+            db_session,
+            excluded_roles=frozenset({UserRole.system_admin}),
+            filtes=filters,
+            sort_by=sort_by,
+            order=order,
+            skip=skip,
+            limit=limit,
         )
 
         return PaginatedResponse(
@@ -156,26 +161,30 @@ class UserServiceAdmin:
 
     @staticmethod
     async def get_user_by_id(
-        db: AsyncSession, user_id: int
-    ) -> user_schemas.UserResponseAdmin | dict:
+        db_session: AsyncSession, redis: Redis, user_id: int
+    ) -> UserResponseAdminDetailed:
         cache_key = UserCacheKey.user_detail_key_admin(user_id)
-        cached = await get_cache(cache_key)
-        if cached is not None:
-            return cached
+
+        cached_data = await get_cache(redis, cache_key)
+        if cached_data is not None:
+            return UserResponseAdminDetailed.model_validate(cached_data)
 
         user = await UserRepositoryBase.get_user_by_id(
-            db, user_id, excluded_roles=SYSTEM_ADMIN_INVISIBLE_ROLES
+            db_session, user_id, excluded_roles=frozenset({UserRole.system_admin})
         )
-        ensure_exists(user, UserNotFoundError(HTTP404.USER))
+        if user is None:
+            raise UserNotFoundError("User not found")
 
-        result = user_schemas.UserResponseAdmin.model_validate(user)
+        response = UserResponseAdminDetailed.model_validate(user)
+
         await set_cache(
+            redis,
             cache_key,
-            result.model_dump(mode="json"),
+            response.model_dump(mode="json"),
             900,
         )
 
-        return result
+        return response
 
     @staticmethod
     async def deactivate_user(
