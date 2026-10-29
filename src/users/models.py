@@ -81,20 +81,3 @@ class UserAuth(Base):
     )
 
     user: Mapped["User"] = relationship("User", back_populates="user_auth")
-
-
-class UserActivation(Base):
-    __tablename__ = "user_activations"
-
-    user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"),
-        nullable=False,
-        unique=True,
-    )
-
-    activation_code_hash: Mapped[str | None] = mapped_column(nullable=True)
-    activation_code_expires_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-
-    user: Mapped["User"] = relationship("User", back_populates="activation")
