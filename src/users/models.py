@@ -17,15 +17,13 @@ class User(Base):
 
     date_of_birth: Mapped[date] = mapped_column(nullable=False)
 
-    email: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    email: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     phone_number: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
 
     password_hash: Mapped[str | None] = mapped_column(nullable=True)
 
-    role: Mapped[UserRole] = mapped_column(
-        Enum(UserRole), nullable=False, default=UserRole.guest
-    )
-    is_active: Mapped[bool] = mapped_column(nullable=False, default=True)
+    role: Mapped[UserRole] = mapped_column(Enum(UserRole), nullable=False)
+    is_active: Mapped[bool] = mapped_column(nullable=False, default=False)
 
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
 
@@ -40,7 +38,7 @@ class User(Base):
         "User", foreign_keys="[User.created_by]", back_populates="creator"
     )
 
-    session: Mapped["UserSession"] = relationship(
+    user_auth: Mapped["UserAuth"] = relationship(
         "UserSession",
         back_populates="user",
         uselist=False,
@@ -55,8 +53,8 @@ class User(Base):
     )
 
 
-class UserSession(Base):
-    __tablename__ = "users_sessions"
+class UserAuth(Base):
+    __tablename__ = "user_auth"
 
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"),
@@ -68,12 +66,6 @@ class UserSession(Base):
 
     refresh_token_hash: Mapped[str | None] = mapped_column(nullable=True)
     refresh_token_expires_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    refresh_token_family: Mapped[str | None] = mapped_column(String(64), nullable=True)
-
-    failed_login_attempts: Mapped[int] = mapped_column(nullable=False, default=0)
-    locked_until: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
 
@@ -88,7 +80,7 @@ class UserSession(Base):
         DateTime(timezone=True), nullable=True
     )
 
-    user: Mapped["User"] = relationship("User", back_populates="session")
+    user: Mapped["User"] = relationship("User", back_populates="user_auth")
 
 
 class UserActivation(Base):
