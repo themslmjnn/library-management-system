@@ -95,10 +95,11 @@ class UserResponseMeDetailed(UserResponseBase):
 
 class UpdateUser(BaseModel):
     username: str | None = Field(min_length=6, max_length=20, default=None)
-    first_name: str | None = Field(min_length=2, max_length=20, default=None)
-    last_name: str | None = Field(min_length=2, max_length=20, default=None)
+    first_name: str | None = Field(min_length=2, max_length=30, default=None)
+    last_name: str | None = Field(min_length=2, max_length=30, default=None)
     date_of_birth: date | None = None
-    phone_number: str | None = Field(min_length=10, max_length=20, default=None)
+    email: EmailStr | None = None
+    phone_number: str | None = Field(min_length=7, max_length=20, default=None)
 
     @field_validator("date_of_birth", mode="after")
     @classmethod
@@ -114,36 +115,76 @@ class UpdateUser(BaseModel):
             return None
         return field_validators.validate_phone_number(field)
 
+    @field_validator("username")
+    @classmethod
+    def _validate_username(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
 
-class UpdateUserEmail(BaseModel):
-    new_email: EmailStr
+        return field_validators.validate_username(v)
+
+    @field_validator("first_name")
+    @classmethod
+    def _validate_first_name(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+
+        return field_validators.validate_first_name(v)
+
+    @field_validator("last_name")
+    @classmethod
+    def _validate_last_name(cls, v: str | None) -> str | None:
+        return field_validators.validate_last_name(v)
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def _validate_date_of_birth(cls, v: date | None) -> date | None:
+        if v is None:
+            return None
+
+        return field_validators.validate_date_of_birth(v)
+
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, v: str | None) -> str | None:
+        return v.strip().lower()
+
+    @field_validator("phone_number")
+    @classmethod
+    def _validate_phone_number(cls, v: str | None) -> str | None:
+        return field_validators.validate_phone_number(v)
 
 
-class UpdateUserPasswordPublic(BaseModel):
+class UpdateMePassword(BaseModel):
     old_password: str
     new_password: str = Field(min_length=8)
 
     @field_validator("new_password")
     @classmethod
-    def validate_password_strength(cls, field: str) -> str:
-        return field_validators.validate_password(field)
+    def _validate_password_strength(cls, v: str) -> str:
+        return field_validators.validate_password(v)
 
 
 class SearchUserBase(BaseModel):
-    first_name: str | None = Field(default=None, max_length=20)
-    last_name: str | None = Field(default=None, max_length=20)
-    email: str | None = Field(default=None, max_length=20)
-    phone_number: str | None = Field(default=None, max_length=15)
+    first_name: str | None = Field(min_length=3, max_length=30, default=None)
+    last_name: str | None = Field(min_length=3, max_length=30, default=None)
+    email: str | None = Field(min_length=3, max_length=20, default=None)
+
+
+class SearchUserAdmin(SearchUserBase):
+    username: str | None = Field(min_length=3, max_length=20, default=None)
+    phone_number: str | None = Field(min_length=3, max_length=20, default=None)
     role: UserRole | None = None
     is_active: bool | None = None
 
 
-class SearchUserAdmin(SearchUserBase):
-    username: str | None = Field(default=None, max_length=15)
-
-
 class EmailChangeRequest(BaseModel):
     new_email: EmailStr
+
+    @field_validator("new_email")
+    @classmethod
+    def _validate_email(cls, v: str) -> str:
+        return v.strip().lower()
 
 
 class ConfirmEmailChange(BaseModel):
