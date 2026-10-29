@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field, field_serializer, field_validator
 
@@ -8,43 +9,51 @@ from src.utils.base_schema import BaseSchema
 
 
 class CreateUserBase(BaseModel):
-    username: str | None = Field(min_length=6, max_length=20, default=None)
-    first_name: str = Field(min_length=2, max_length=20)
-    last_name: str = Field(min_length=2, max_length=20)
-    date_of_birth: date
+    username: str = Field(min_length=6, max_length=20)
+    first_name: str = Field(min_length=3, max_length=30)
+    last_name: str = Field(min_length=3, max_length=30)
+    date_of_birth: date | None
     email: EmailStr
     phone_number: str
 
     @field_validator("username")
     @classmethod
-    def validate_username(cls, username: str) -> str | None:
-        if username is None:
-            return None
-        return field_validators.validate_username(username)
+    def _validate_username(cls, v: str) -> str:
+        return field_validators.validate_username(v)
 
     @field_validator("first_name")
     @classmethod
-    def validate_first_name(cls, field: str) -> str:
-        return field_validators.validate_first_name(field)
+    def _validate_first_name(cls, v: str) -> str:
+        return field_validators.validate_first_name(v)
 
     @field_validator("last_name")
     @classmethod
-    def validate_last_name(cls, field: str) -> str:
-        return field_validators.validate_last_name(field)
+    def _validate_last_name(cls, v: str) -> str:
+        return field_validators.validate_last_name(v)
 
     @field_validator("date_of_birth")
     @classmethod
-    def validate_date_of_birth(cls, field: date) -> date:
-        return field_validators.validate_date_of_birth(field)
+    def _validate_date_of_birth(cls, v: date | None) -> date | None:
+        if v is None:
+            return None
+
+        return field_validators.validate_date_of_birth(v)
+
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, v: str) -> str:
+        return v.strip().lower()
 
     @field_validator("phone_number")
     @classmethod
-    def validate_phone_number(cls, field: str) -> str:
-        return field_validators.validate_phone_number(field)
+    def _validate_phone_number(cls, v: str) -> str:
+        return field_validators.validate_phone_number(v)
 
 
 class CreateUserAdmin(CreateUserBase):
-    role: UserRole
+    role: Literal[
+        UserRole.library_admin, UserRole.receptionist, UserRole.member, UserRole.guest
+    ]
 
 
 class CreateUserPublic(CreateUserBase):
@@ -52,8 +61,8 @@ class CreateUserPublic(CreateUserBase):
 
     @field_validator("password")
     @classmethod
-    def validate_password_strength(cls, field: str) -> str:
-        return field_validators.validate_password(field)
+    def validate_password_strength(cls, v: str) -> str:
+        return field_validators.validate_password(v)
 
 
 class UserResponseBase(BaseSchema):
