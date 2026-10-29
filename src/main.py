@@ -1,7 +1,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from src.auth.router import router as auth_router
@@ -17,7 +17,7 @@ from src.loans.router_public import router as loan_router_public
 from src.users.router_admin import router as user_router_admin
 from src.users.router_public import router as user_router_public
 from src.users.router_staff import router as user_router_staff
-from src.utils import custom_exceptions as exc
+from src.utils import exceptions as exc
 
 setup_logging()
 
@@ -110,8 +110,7 @@ EXCEPTION_STATUS_MAP = {
 
 @app.exception_handler(exc.AppException)
 async def app_exception_handler(
-    request: Request,
-    exc: exc.AppException,
+    request: Request, exc: exc.AppException
 ) -> JSONResponse:
     status_code = EXCEPTION_STATUS_MAP.get(type(exc), 500)
 
@@ -122,16 +121,13 @@ async def app_exception_handler(
 
 
 @app.exception_handler(Exception)
-async def unhandled_exception_handler(
-    request: Request,
-    exc: Exception,
-) -> JSONResponse:
+async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     logger.exception(
         "unhandled_exception",
         path=request.url.path,
     )
 
     return JSONResponse(
-        status_code=500,
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={"detail": "An internal error occurred"},
     )
