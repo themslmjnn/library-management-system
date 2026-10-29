@@ -1,27 +1,29 @@
 from datetime import date, datetime
 
-from sqlalchemy import DateTime, ForeignKey, String
-from sqlalchemy import Enum as SQLEnum
+from sqlalchemy import DateTime, Enum, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from src.database import Base
+from src.database.connection import Base
 from src.utils.enums import UserRole
 
 
 class User(Base):
     __tablename__ = "users"
 
-    username: Mapped[str | None] = mapped_column(String(20), unique=True, nullable=True)
+    username: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
+
     first_name: Mapped[str] = mapped_column(String(30), index=True, nullable=False)
     last_name: Mapped[str] = mapped_column(String(30), index=True, nullable=False)
 
     date_of_birth: Mapped[date] = mapped_column(nullable=False)
+
     email: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
     phone_number: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
+
     password_hash: Mapped[str | None] = mapped_column(nullable=True)
 
     role: Mapped[UserRole] = mapped_column(
-        SQLEnum(UserRole), nullable=False, default=UserRole.guest
+        Enum(UserRole), nullable=False, default=UserRole.guest
     )
     is_active: Mapped[bool] = mapped_column(nullable=False, default=True)
 
@@ -86,10 +88,7 @@ class UserSession(Base):
         DateTime(timezone=True), nullable=True
     )
 
-    user: Mapped["User"] = relationship(
-        "User",
-        back_populates="session",
-    )
+    user: Mapped["User"] = relationship("User", back_populates="session")
 
 
 class UserActivation(Base):
@@ -111,7 +110,4 @@ class UserActivation(Base):
         DateTime(timezone=True), nullable=True
     )
 
-    user: Mapped["User"] = relationship(
-        "User",
-        back_populates="activation",
-    )
+    user: Mapped["User"] = relationship("User", back_populates="activation")

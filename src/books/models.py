@@ -4,7 +4,7 @@ from sqlalchemy import Enum as SQLEnum
 from sqlalchemy import ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from src.database import Base
+from src.database.connection import Base
 from src.utils.enums import BookCategory
 
 

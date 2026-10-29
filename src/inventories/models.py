@@ -1,7 +1,7 @@
 from sqlalchemy import CheckConstraint, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
 
-from src.database import Base
+from src.database.connection import Base
 
 
 class Inventory(Base):

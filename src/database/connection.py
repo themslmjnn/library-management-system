@@ -7,7 +7,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from src.core.config import settings
 
 engine = create_async_engine(
-    url=settings.DB_URL,
+    url=settings.DATABASE_URL,
     pool_pre_ping=True,
     pool_timeout=30,
 )

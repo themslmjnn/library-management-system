@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     REDIS_PASSWORD: str | None = None
     REDIS_DB: int = Field(ge=0)
 
-    JWT_ALGORITHM = "HS256"
+    JWT_ALGORITHM: str = "HS256"
     JWT_SECRET_KEY: str
 
     ACCESS_TOKEN_EXPIRES_MINUTES: int = Field(ge=15, le=30, default=15)
@@ -69,7 +69,7 @@ class Settings(BaseSettings):
 
         return (
             f"postgresql+asyncpg://{quote(self.DB_USER, safe='')}"
-            f":{quote(self.DB_PASSWORD.get_secret_value(), safe='')}"
+            f":{quote(self.DB_PASSWORD, safe='')}"
             f"@{self.DB_HOST}:{self.DB_PORT}/{quote(self.DB_NAME, safe='')}"
         )
 
@@ -78,7 +78,7 @@ class Settings(BaseSettings):
         """Redis URL. Computed on access; password is percent-encoded."""
 
         if self.REDIS_PASSWORD:
-            password = quote(self.REDIS_PASSWORD.get_secret_value(), safe="")
+            password = quote(self.REDIS_PASSWORD, safe="")
 
             return f"redis://:{password}@{self.REDIS_HOST}:{self.REDIS_PORT}/{self.REDIS_DB}"
 
