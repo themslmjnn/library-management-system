@@ -3,7 +3,6 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
 import aiosmtplib
-import httpx
 
 from src.core.config import settings
 from src.core.logging import get_logger
@@ -11,53 +10,16 @@ from src.core.logging import get_logger
 logger = get_logger(__name__)
 
 
-async def _send_via_resend(
+async def send_email(
     subject: str,
     to_email: str,
     html_body: str,
-    text_body: str,
-) -> None:
-    payload = {
-        "from": f"{settings.MAIL_FROM_NAME} <{settings.MAIL_FROM}>",
-        "to": [to_email],
-        "subject": subject,
-        "html": html_body,
-        "text": text_body,
-    }
-    headers = {
-        "Authorization": f"Bearer {settings.RESEND_API_KEY}",
-        "Content-Type": "application/json",
-    }
-
-    async with httpx.AsyncClient() as client:
-        response = await client.post(
-            "https://api.resend.com/emails",
-            json=payload,
-            headers=headers,
-            timeout=10.0,
-        )
-
-    response.raise_for_status()
-
-    logger.info(
-        "email_sent",
-        to_email=to_email,
-        subject=subject,
-    )
-
-
-async def _send_via_mailtrap(
-    subject: str,
-    to_email: str,
-    html_body: str,
-    text_body: str,
 ) -> None:
     message = MIMEMultipart("alternative")
     message["Subject"] = subject
     message["From"] = f"{settings.MAIL_FROM_NAME} <{settings.MAIL_FROM}>"
     message["To"] = to_email
 
-    message.attach(MIMEText(text_body, "plain"))
     message.attach(MIMEText(html_body, "html"))
 
     await aiosmtplib.send(
@@ -70,27 +32,16 @@ async def _send_via_mailtrap(
     )
 
     logger.info(
-        "email_sent_mailtrap",
+        "email_sent",
         to_email=to_email,
         subject=subject,
     )
 
 
-async def send(
-    subject: str,
-    to_email: str,
-    html_body: str,
-    text_body: str,
-) -> None:
-    if settings.ENVIRONMENT == "development":
-        await _send_via_mailtrap(subject, to_email, html_body, text_body)
-    else:
-        await _send_via_resend(subject, to_email, html_body, text_body)
-
-
 async def send_safe(coro, **log_context) -> None:
     try:
         await coro
+
     except Exception as exc:
         logger.error(
             "background_email_task_failed",
@@ -100,15 +51,10 @@ async def send_safe(coro, **log_context) -> None:
         )
 
 
-def build_invite_email(invite_token: str, email: str) -> tuple[str, str, str]:
-    encoded_email = urllib.parse.quote(email)
-    activation_link = (
-        f"{settings.APP_URL}/auth/activate_with_token"
-        f"?token={invite_token}"
-        f"&email={encoded_email}"
-    )
+def build_activation_email(activation_code: str) -> tuple[str, str]:
+    activation_link = f"{settings.APP_URL}/auth/activation?token={activation_code}"
 
-    subject = "Activate your Library account"
+    subject = "Activate your Avesto LMS Account"
 
     html = f"""
         <!DOCTYPE html>
@@ -121,7 +67,7 @@ def build_invite_email(invite_token: str, email: str) -> tuple[str, str, str]:
                 <p>
                     Click the button below to activate your account and set your password.
                     This invitation expires in
-                    <strong>{settings.INVITE_TOKEN_EXPIRES_HOURS} hours</strong>.
+                    <strong>{settings.ACTIVATION_TOKEN_EXPIRES_HOURS} hours</strong>.
                 </p>
                 <div style="margin:40px 0;text-align:center;">
                     <a href="{activation_link}"
@@ -138,90 +84,13 @@ def build_invite_email(invite_token: str, email: str) -> tuple[str, str, str]:
         </html>
     """
 
-    text = (
-        f"You have been invited to the Library Management System.\n\n"
-        f"Activate your account using the link below:\n\n"
-        f"{activation_link}\n\n"
-        f"This invitation expires in {settings.INVITE_TOKEN_EXPIRES_HOURS} hours.\n\n"
-        f"If you were not expecting this email, ignore it."
-    )
-
-    return subject, html, text
+    return subject, html
 
 
-async def send_invite_email(email: str, raw_invite_token: str) -> None:
-    subject, html, text = build_invite_email(raw_invite_token, email)
+async def send_activation_email(email: str, raw_invite_token: str) -> None:
+    subject, html = build_activation_email(raw_invite_token)
 
-    await send(subject=subject, to_email=email, html_body=html, text_body=text)
-
-
-def build_activation_code_email(code: str) -> tuple[str, str, str]:
-    subject = "Your Library activation code"
-
-    html = f"""
-        <!DOCTYPE html>
-        <html lang="en">
-        <head>
-            <meta charset="UTF-8">
-            <meta name="viewport" content="width=device-width,initial-scale=1">
-        </head>
-        <body style="margin:0;padding:0;background:#f4f4f5;font-family:Arial,sans-serif;">
-        <table width="100%" cellpadding="0" cellspacing="0">
-            <tr><td align="center" style="padding:40px 16px;">
-            <table width="560" cellpadding="0" cellspacing="0"
-                    style="background:#ffffff;border-radius:8px;overflow:hidden;
-                            box-shadow:0 1px 4px rgba(0,0,0,.08);">
-                <tr><td style="background:#1d4ed8;padding:32px 40px;">
-                    <h1 style="margin:0;color:#ffffff;font-size:22px;font-weight:600;">
-                        Library Management System
-                    </h1>
-                </td></tr>
-                <tr><td style="padding:40px;text-align:center;">
-                    <h2 style="margin:0 0 16px;color:#111827;font-size:18px;">
-                        Your activation code
-                    </h2>
-                    <p style="margin:0 0 32px;color:#374151;font-size:15px;line-height:1.6;">
-                        Enter the code below to activate your account.
-                        It expires in
-                        <strong>{settings.ACTIVATION_CODE_EXPIRES_MINUTES} minutes</strong>.
-                    </p>
-                    <div style="display:inline-block;background:#f0f4ff;
-                                border:2px solid #1d4ed8;border-radius:8px;
-                                padding:20px 48px;">
-                        <span style="font-size:36px;font-weight:700;
-                                    letter-spacing:10px;color:#1d4ed8;">
-                            {code}
-                        </span>
-                    </div>
-                    <p style="margin:32px 0 0;color:#6b7280;font-size:13px;">
-                        If you did not request this code, ignore this email.
-                    </p>
-                </td></tr>
-                <tr><td style="padding:24px 40px;border-top:1px solid #e5e7eb;">
-                    <p style="margin:0;color:#9ca3af;font-size:12px;">
-                        {settings.MAIL_FROM_NAME} &mdash; do not reply to this email.
-                    </p>
-                </td></tr>
-            </table>
-            </td></tr>
-        </table>
-        </body>
-        </html>
-    """
-
-    text = (
-        f"Your Library Management System activation code is: {code}\n\n"
-        f"It expires in {settings.ACTIVATION_CODE_EXPIRES_MINUTES} minutes.\n\n"
-        f"If you did not request this, ignore this email."
-    )
-
-    return subject, html, text
-
-
-async def send_account_activation_code(email: str, code: str) -> None:
-    subject, html, text = build_activation_code_email(code)
-
-    await send(subject=subject, to_email=email, html_body=html, text_body=text)
+    await send_email(subject=subject, to_email=email, html_body=html)
 
 
 async def send_already_registered_email(email: str) -> None:
