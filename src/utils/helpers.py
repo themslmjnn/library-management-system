@@ -2,13 +2,8 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from src.utils.custom_exceptions import AppException, NoChangesDetectedError
 from src.utils.exception_constants import HTTP400
-
-
-def ensure_exists(obj: Any, exception: AppException) -> None:
-    if obj is None:
-        raise exception
+from utils.exceptions import NoChangesDetectedError
 
 
 def update_object(instance: Any, request: BaseModel) -> None:
