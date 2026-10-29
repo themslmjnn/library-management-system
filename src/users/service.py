@@ -1,15 +1,16 @@
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.cache import delete_cache, get_cache, set_cache
+from core.redis import delete_cache, get_cache, set_cache
 from src.core.config import settings
 from src.core.dependencies import CurrentUser
 from src.core.logging import get_logger
 from src.core.security import (
     generate_account_activation_code,
+    generate_activation_code,
     generate_email_change_code,
     generate_invite_token,
     generate_reset_password_token,
@@ -59,94 +60,80 @@ RECEPTIONIST_VISIBLE_ROLES = frozenset({UserRole.member, UserRole.guest})
 
 class UserServiceAdmin:
     @staticmethod
-    async def create_account(
-        db: AsyncSession,
-        current_user_id: int,
-        user_request: user_schemas.CreateUserAdmin,
+    async def register_user(
+        db_session: AsyncSession,
+        actor_id: int,
+        payload: user_schemas.CreateUserAdmin,
     ) -> User:
-        if user_request.role == UserRole.system_admin:
-            logger.warning(
-                "create_user_denied",
-                reason="cannot_create_system_admin_through_the_api",
-                requested_by=current_user_id,
-            )
-
-            raise CannotCreateSystemAdminError(
-                "Cannot create system admin through the API"
-            )
-
-        raw_invite_token, hashed_invite_token = generate_invite_token()
-        invite_token_expires_at = datetime.now(timezone.utc) + timedelta(
-            hours=settings.INVITE_TOKEN_EXPIRES_HOURS
+        raw_activation_code, hashed_activation_code = generate_activation_code()
+        activation_code_expires_at = datetime.now(UTC) + timedelta(
+            hours=settings.ACTIVATION_TOKEN_EXPIRES_HOURS
         )
 
         try:
             new_user = User(
-                username=user_request.username,
-                first_name=user_request.first_name,
-                last_name=user_request.last_name,
-                date_of_birth=user_request.date_of_birth,
-                email=user_request.email,
-                phone_number=user_request.phone_number,
-                role=user_request.role,
+                username=payload.username,
+                first_name=payload.first_name,
+                last_name=payload.last_name,
+                date_of_birth=payload.date_of_birth,
+                email=payload.email,
+                phone_number=payload.phone_number,
+                role=payload.role,
                 is_active=False,
-                created_by=current_user_id,
+                created_by=actor_id,
             )
 
-            UserRepositoryBase.add_entity(db, new_user)
+            db_session.add(new_user)
+            await db_session.flush()
 
-            await db.flush()
-
-            new_user_activation = UserActivation(
-                user_id=new_user.id,
-                invite_token_hash=hashed_invite_token,
-                invite_token_expires_at=invite_token_expires_at,
+            db_session.add(
+                UserActivation(
+                    user_id=new_user.id,
+                    activation_code_hash=hashed_activation_code,
+                    activation_code_expires_at=activation_code_expires_at,
+                )
             )
-
-            new_user_session = UserSession(
-                user_id=new_user.id,
-            )
-
-            UserRepositoryBase.add_entity(db, new_user_activation)
-            UserRepositoryBase.add_entity(db, new_user_session)
+            db_session.add(UserSession(user_id=new_user.id))
 
             subject, html_body, text_body = email_sender.build_invite_email(
-                raw_invite_token, new_user.email
+                raw_activation_code, new_user.email
             )
 
-            PendingEmailRepository.create(
-                db,
+            PendingEmailRepository.add_pending_email(
+                db_session,
                 recipient=new_user.email,
                 subject=subject,
                 html_body=html_body,
                 text_body=text_body,
                 email_type=EmailType.invite,
-                triggered_by=current_user_id,
+                triggered_by=actor_id,
                 recipient_user_id=new_user.id,
             )
 
-            await db.commit()
-            await db.refresh(new_user)
+            await db_session.commit()
+            await db_session.refresh(new_user)
 
             logger.info(
-                "user_created",
-                new_user_id=new_user.id,
+                "user_registered",
+                user_id=new_user.id,
                 role=new_user.role,
-                created_by=current_user_id,
+                created_by=actor_id,
             )
 
             return new_user
-        except IntegrityError as e:
-            await db.rollback()
 
-            logger.error(
-                "create_user_failed",
-                reason="integrity_error",
-                error=str(e.orig),
-                requested_by=current_user_id,
+        except IntegrityError as exc:
+            await db_session.rollback()
+
+            logger.warning(
+                "user_registration_failed",
+                failure_reason="integrity_error",
+                error=str(exc.orig),
+                requested_by=actor_id,
             )
 
-            handle_user_integrity_error(e)
+            handle_user_integrity_error(exc)
+
             raise
 
     @staticmethod
@@ -640,7 +627,7 @@ class UserServicePublic:
                 raw_activation_code
             )
 
-            PendingEmailRepository.create(
+            PendingEmailRepository.add_pending_email(
                 db,
                 recipient=new_user.email,
                 subject=subject,

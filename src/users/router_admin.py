@@ -3,40 +3,40 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Request, status
 
 from src.core.dependencies import (
-    async_db_dependency,
+    db_session_dependency,
     pagination_dependency,
     require_system_admin,
     require_system_and_library_admin,
 )
 from src.core.enums import OrderBy
-from src.core.limiter import user_limiter
 from src.pagination import PaginatedResponse
 from src.users.models import User
 from src.users.schemas import (
     CreateUserAdmin,
     SearchUserAdmin,
     UpdateUser,
-    UpdateUserEmail,
-    UserResponseAdmin,
+    UserResponseAdminDetailed,
 )
 from src.users.service import UserServiceAdmin
 from src.utils.enums import UserSortField
 
 router = APIRouter(
-    prefix="/users",
-    tags=["Users - Admin"],
+    prefix="/admin/users",
+    tags=["Users - System Admin"],
 )
 
 
-@router.post("", response_model=UserResponseAdmin, status_code=status.HTTP_201_CREATED)
-@user_limiter.limit("5/minute")
-async def create_account(
-    request: Request,
-    db: async_db_dependency,
+@router.post(
+    "",
+    response_model=UserResponseAdminDetailed,
+    status_code=status.HTTP_201_CREATED,
+)
+async def register_user(
+    db_session: db_session_dependency,
     current_user: Annotated[User, Depends(require_system_admin)],
-    create_request: CreateUserAdmin,
+    payload: CreateUserAdmin,
 ):
-    return await UserServiceAdmin.create_account(db, current_user.id, create_request)
+    return await UserServiceAdmin.create_account(db_session, current_user.id, payload)
 
 
 @router.get(
