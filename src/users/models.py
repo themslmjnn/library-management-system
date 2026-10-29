@@ -45,13 +45,6 @@ class User(Base):
         cascade="all, delete-orphan",
     )
 
-    activation: Mapped["UserActivation"] = relationship(
-        "UserActivation",
-        back_populates="user",
-        uselist=False,
-        cascade="all, delete-orphan",
-    )
-
 
 class UserAuth(Base):
     __tablename__ = "user_auth"

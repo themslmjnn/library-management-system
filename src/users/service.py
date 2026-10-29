@@ -202,13 +202,6 @@ class UserServiceAdmin:
 
         await db_session.commit()
 
-        asyncio.create_task(
-            send_safe(
-                send_account_deactivation_email(user.email),
-                email_type=EmailType.account_deactivation,
-            )
-        )
-
         await delete_cache(
             redis,
             SessionCacheKey.access_token_version_key(user_id),
@@ -246,13 +239,6 @@ class UserServiceAdmin:
         user.is_active = True
 
         await db_session.commit()
-
-        asyncio.create_task(
-            send_safe(
-                send_account_activation_email(user.email),
-                email_type=EmailType.account_activation,
-            )
-        )
 
         await delete_cache(redis, UserCacheKey.user_detail_key_admin(user_id))
 
