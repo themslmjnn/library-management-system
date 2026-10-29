@@ -107,14 +107,3 @@ async def update_user(
     return await UserServiceAdmin.update_user(
         db_session, redis, current_user.id, user_id, payload
     )
-
-
-@router.post("/{user_id}/password", status_code=status.HTTP_204_NO_CONTENT)
-@user_limiter.limit("5/minute")
-async def create_reset_password_request(
-    request: Request,
-    db: async_db_dependency,
-    current_user: Annotated[User, Depends(require_system_and_library_admin)],
-    user_id: Annotated[int, Path(ge=1)],
-):
-    await UserServiceAdmin.create_reset_password_request(db, current_user, user_id)

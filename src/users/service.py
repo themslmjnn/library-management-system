@@ -297,62 +297,6 @@ class UserServiceAdmin:
 
             raise
 
-    @staticmethod
-    async def create_reset_password_request(
-        db: AsyncSession,
-        current_user: CurrentUser,
-        user_id: int,
-    ) -> None:
-
-        match current_user.role:
-            case UserRole.system_admin:
-                user = await UserRepositoryBase.get_user_by_id(
-                    db,
-                    user_id,
-                    excluded_roles=SYSTEM_ADMIN_INVISIBLE_ROLES,
-                    load_session=True,
-                )
-            case UserRole.library_admin:
-                user = await UserRepositoryBase.get_user_by_id(
-                    db,
-                    user_id,
-                    excluded_roles=LIBRARY_ADMIN_INVISIBLE_ROLES,
-                    load_session=True,
-                )
-            case _:
-                raise AccessDeniedError(HTTP403.ACCESS_DENIED)
-
-        ensure_exists(user, UserNotFoundError(HTTP404.USER))
-
-        raw_reset_token, hashed_reset_token = generate_reset_password_token()
-
-        user.session.reset_password_token_hash = hashed_reset_token
-        user.session.reset_password_token_expires_at = datetime.now(
-            timezone.utc
-        ) + timedelta(minutes=settings.RESET_PASSWORD_EXPIRES_MINUTES)
-
-        subject, html_body, text_body = email_sender.build_reset_password_email(
-            raw_reset_token
-        )
-
-        PendingEmailRepository.create(
-            db,
-            recipient=user.email,
-            subject=subject,
-            html_body=html_body,
-            text_body=text_body,
-            email_type=EmailType.password_reset_admin,
-            triggered_by=current_user.id,
-            recipient_user_id=user.id,
-        )
-
-        await db.commit()
-
-        logger.info(
-            "reset_password_request_created",
-            user_id=user.id,
-        )
-
 
 class UserServiceStaff:
     @staticmethod
