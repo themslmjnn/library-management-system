@@ -17,13 +17,11 @@ from src.core.security import (
     verify_email_change_code,
     verify_password,
 )
-from src.emails.models import Email
-from src.emails.repository import PendingEmailRepository
 from src.pagination import PaginatedResponse
 from src.users import schemas as user_schemas
-from src.users.models import User, UserActivation, UserAuth
+from src.users.models import User, UserAuth
 from src.users.repository import UserRepositoryBase
-from src.users.schemas import UserResponseAdminDetailed
+from src.users.schemas import UpdateUser, UserResponseAdminDetailed
 from src.utils import email as email_sender
 from src.utils.cache_keys import (
     SessionCacheKey,
@@ -88,27 +86,7 @@ class UserServiceAdmin:
             db_session.add(new_user)
             await db_session.flush()
 
-            db_session.add(
-                UserActivation(
-                    user_id=new_user.id,
-                    activation_code_hash=hashed_activation_code,
-                    activation_code_expires_at=activation_code_expires_at,
-                )
-            )
             db_session.add(UserAuth(user_id=new_user.id))
-
-            subject, html_body = build_activation_email(raw_activation_code)
-
-            db_session.add(
-                Email(
-                    recipient=new_user.email,
-                    subject=subject,
-                    html_body=html_body,
-                    email_type=EmailType.invite,
-                    status=EmailSendingStatus.pending,
-                    triggered_by=actor_id,
-                )
-            )
 
             await db_session.commit()
             await db_session.refresh(new_user)
@@ -286,47 +264,51 @@ class UserServiceAdmin:
 
     @staticmethod
     async def update_user(
-        db: AsyncSession,
-        current_user_id: int,
+        db_session: AsyncSession,
+        redis: Redis,
+        actor_id: int,
         user_id: int,
-        update_request: user_schemas.UpdateUser,
-    ) -> User:
+        payload: UpdateUser,
+    ) -> None:
         user = await UserRepositoryBase.get_user_by_id(
-            db, user_id, excluded_roles=SYSTEM_ADMIN_INVISIBLE_ROLES
+            db_session, user_id, excluded_roles=frozenset({UserRole.system_admin})
         )
-        ensure_exists(user, UserNotFoundError(HTTP404.USER))
+        if user is None:
+            raise UserNotFoundError("User not found")
 
         try:
-            update_object(user, update_request)
+            update_object(user, payload)
 
-            await db.commit()
-            await db.refresh(user)
+            await db_session.commit()
+            await db_session.refresh(user)
 
             await delete_cache(
+                redis,
+                SessionCacheKey.access_token_version_key(user_id),
                 UserCacheKey.user_detail_key_admin(user_id),
                 UserCacheKey.user_detail_key_staff(user_id),
-                UserCacheKey.user_detail_key_self(user_id),
+                UserCacheKey.user_detail_key_me(user_id),
             )
 
             logger.info(
                 "user_updated",
                 target_user_id=user_id,
-                updated_by=current_user_id,
+                updated_by=actor_id,
                 method="admin_update",
             )
 
-            return user
-        except IntegrityError as e:
-            await db.rollback()
+        except IntegrityError as exc:
+            await db_session.rollback()
 
             logger.error(
                 "update_user_denied",
                 target_user_id=user_id,
-                requested_by=current_user_id,
-                reason=str(e.orig),
+                requested_by=actor_id,
+                denial_reason=str(exc.orig),
             )
 
-            handle_user_integrity_error(e)
+            handle_user_integrity_errors(exc)
+
             raise
 
     @staticmethod
