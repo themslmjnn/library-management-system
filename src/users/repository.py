@@ -2,22 +2,15 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from src.core.enums import OrderBy
-from src.users.models import User, UserActivation, UserSession
+from src.users.models import User
 from src.users.schemas import (
     SearchUserAdmin,
     SearchUserBase,
 )
-from src.utils.enums import UserRole, UserSortField
+from src.utils.enums import OrderBy, UserRole, UserSortField
 
 
 class UserRepositoryBase:
-    @staticmethod
-    def add_entity(
-        db: AsyncSession, new_user: User | UserSession | UserActivation
-    ) -> None:
-        db.add(new_user)
-
     @staticmethod
     async def get_user_by_email(
         db: AsyncSession,
