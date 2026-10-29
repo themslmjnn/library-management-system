@@ -298,66 +298,6 @@ class UserServiceAdmin:
             raise
 
     @staticmethod
-    async def update_user_email(
-        db: AsyncSession,
-        current_user_id: int,
-        user_id: int,
-        update_request: user_schemas.UpdateUserEmail,
-    ) -> None:
-        user = await UserRepositoryBase.get_user_by_id(
-            db, user_id, excluded_roles=SYSTEM_ADMIN_INVISIBLE_ROLES, load_session=True
-        )
-        ensure_exists(user, UserNotFoundError(HTTP404.USER))
-
-        try:
-            old_email = user.email
-            user.email = update_request.new_email
-
-            user.session.access_token_version += 1
-            user.session.refresh_token_hash = None
-            user.session.refresh_token_family = None
-            user.session.refresh_token_expires_at = None
-
-            user.session.pending_new_email = None
-            user.session.email_change_code_hash = None
-            user.session.email_change_code_expires_at = None
-
-            await db.commit()
-
-            asyncio.create_task(
-                email_sender.send_safe(
-                    email_sender.send_admin_email_override_notification(old_email),
-                    email_type=EmailType.admin_email_override,
-                )
-            )
-
-            await delete_cache(
-                UserCacheKey.user_detail_key_admin(user_id),
-                UserCacheKey.user_detail_key_staff(user_id),
-                UserCacheKey.user_detail_key_self(user_id),
-                SessionCacheKey.access_token_version_key(user_id),
-            )
-
-            logger.info(
-                "admin_email_override",
-                target_user_id=user_id,
-                updated_by=current_user_id,
-            )
-
-        except IntegrityError as e:
-            await db.rollback()
-
-            logger.error(
-                "admin_email_override_failed",
-                target_user_id=user_id,
-                requested_by=current_user_id,
-                reason=str(e.orig),
-            )
-
-            handle_user_integrity_error(e)
-            raise
-
-    @staticmethod
     async def create_reset_password_request(
         db: AsyncSession,
         current_user: CurrentUser,

@@ -37,7 +37,7 @@ async def register_user(
     current_user: Annotated[User, Depends(require_system_admin)],
     payload: CreateUserAdmin,
 ):
-    return await UserServiceAdmin.create_account(db_session, current_user.id, payload)
+    return await UserServiceAdmin.register_user(db_session, current_user.id, payload)
 
 
 @router.get(
@@ -96,32 +96,16 @@ async def activate_user(
     )
 
 
-@router.patch(
-    "/{user_id}", response_model=UserResponseAdmin, status_code=status.HTTP_200_OK
-)
+@router.patch("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def update_user(
-    db: async_db_dependency,
+    db_session: db_session_dependency,
+    redis: redis_dependency,
     current_user: Annotated[User, Depends(require_system_admin)],
     user_id: Annotated[int, Path(ge=1)],
-    update_request: UpdateUser,
+    payload: UpdateUser,
 ):
     return await UserServiceAdmin.update_user(
-        db, current_user.id, user_id, update_request
-    )
-
-
-@router.patch(
-    "/{user_id}/email",
-    status_code=status.HTTP_204_NO_CONTENT,
-)
-async def update_user_email(
-    db: async_db_dependency,
-    current_user: Annotated[User, Depends(require_system_admin)],
-    user_id: Annotated[int, Path(ge=1)],
-    update_request: UpdateUserEmail,
-):
-    await UserServiceAdmin.update_user_email(
-        db, current_user.id, user_id, update_request
+        db_session, redis, current_user.id, user_id, payload
     )
 
 
