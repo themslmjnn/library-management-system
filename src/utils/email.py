@@ -360,19 +360,10 @@ async def send_account_deactivation_email(email: str) -> None:
         </html>
     """
 
-    text = (
-        "Library Management System.\n\n"
-        "An administrator has deactivated your account. "
-        "You will no longer be able to log in.\n\n"
-        "If you believe this was done in error, please contact "
-        "your library administrator."
-    )
-
-    await send(
-        subject="Your Library account has been deactivated",
+    await send_email(
+        subject="Your Avesto LMS Account has been deactivated",
         to_email=email,
         html_body=html,
-        text_body=text,
     )
 
 
