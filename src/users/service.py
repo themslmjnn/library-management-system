@@ -31,6 +31,7 @@ from src.utils.cache_keys import (
 )
 from src.utils.email import (
     build_activation_email,
+    send_account_activation_email,
     send_account_deactivation_email,
     send_safe,
 )
@@ -246,40 +247,41 @@ class UserServiceAdmin:
 
     @staticmethod
     async def activate_user(
-        db: AsyncSession, current_user_id: int, user_id: int
+        db_session: AsyncSession, redis: Redis, actor_id: int, user_id: int
     ) -> None:
         user = await UserRepositoryBase.get_user_by_id(
-            db, user_id, excluded_roles=SYSTEM_ADMIN_INVISIBLE_ROLES
+            db_session, user_id, excluded_roles=frozenset({UserRole.system_admin})
         )
-        ensure_exists(user, UserNotFoundError(HTTP404.USER))
+        if user is None:
+            raise UserNotFoundError("User not found")
 
         if user.is_active:
-            logger.error(
-                "activate_user_failed",
+            logger.warning(
+                "user_activation_failed",
                 target_user_id=user_id,
-                requested_by=current_user_id,
-                reason="user_is_already_activated",
+                requested_by=actor_id,
+                failure_reason="user_is_already_active",
             )
 
-            raise UserAlreadyActiveError("User is already activated")
+            raise UserAlreadyActiveError("User is already active")
 
         user.is_active = True
 
-        await db.commit()
+        await db_session.commit()
 
         asyncio.create_task(
-            email_sender.send_safe(
-                email_sender.send_account_activation_email(user.email),
-                email_type="account_activation",
+            send_safe(
+                send_account_activation_email(user.email),
+                email_type=EmailType.account_activation,
             )
         )
 
-        await delete_cache(UserCacheKey.user_detail_key_admin(user_id))
+        await delete_cache(redis, UserCacheKey.user_detail_key_admin(user_id))
 
         logger.info(
             "user_activated",
             target_user_id=user_id,
-            activated_by=current_user_id,
+            activated_by=actor_id,
         )
 
     @staticmethod

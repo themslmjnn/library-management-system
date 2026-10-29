@@ -84,13 +84,16 @@ async def deactivate_user(
     )
 
 
-@router.patch("/{user_id}/activate", status_code=status.HTTP_204_NO_CONTENT)
+@router.patch("/{user_id}/activation", status_code=status.HTTP_204_NO_CONTENT)
 async def activate_user(
-    db: async_db_dependency,
+    db_session: db_session_dependency,
+    redis: redis_dependency,
     current_user: Annotated[User, Depends(require_system_admin)],
     user_id: Annotated[int, Path(ge=1)],
 ):
-    return await UserServiceAdmin.activate_user(db, current_user.id, user_id)
+    return await UserServiceAdmin.activate_user(
+        db_session, redis, current_user.id, user_id
+    )
 
 
 @router.patch(
