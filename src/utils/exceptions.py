@@ -9,6 +9,19 @@ class AppException(Exception):
         super().__init__(detail)
 
 
+# USERS MODULE
+class EmailAlreadyTakenError(AppException):
+    pass
+
+
+class UsernameAlreadyTakenError(AppException):
+    pass
+
+
+class PhonenumberAlreadyTakenError(AppException):
+    pass
+
+
 class InvalidCredentialsError(AppException):
     pass
 
@@ -93,18 +106,6 @@ class IncorrectPasswordError(AppException):
     pass
 
 
-class EmailAlreadyTakenError(AppException):
-    pass
-
-
-class UsernameAlreadyTakenError(AppException):
-    pass
-
-
-class PhonenumberAlreadyTakenError(AppException):
-    pass
-
-
 class UsernameCannotBeEmptyError(AppException):
     pass
 
@@ -149,17 +150,17 @@ class NoChangesDetectedError(AppException):
     pass
 
 
-def handle_user_integrity_error(error: IntegrityError) -> None:
+def handle_user_integrity_errors(error: IntegrityError) -> None:
     error_str = str(error.orig)
 
     if "users_username_key" in error_str:
-        raise UsernameAlreadyTakenError(HTTP409.USERNAME)
+        raise UsernameAlreadyTakenError("Username already taken")
 
     if "users_email_key" in error_str:
-        raise EmailAlreadyTakenError(HTTP409.EMAIL)
+        raise EmailAlreadyTakenError("Email already taken")
 
     if "users_phone_number_key" in error_str:
-        raise PhonenumberAlreadyTakenError(HTTP409.PHONE_NUMBER)
+        raise PhonenumberAlreadyTakenError("Phone number already taken")
 
 
 def check_unique_title_and_author(error: IntegrityError) -> None:
