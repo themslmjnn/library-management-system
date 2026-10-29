@@ -24,8 +24,8 @@ class UserCacheKey:
         return f"users:detail:{user_id}:staff"
 
     @staticmethod
-    def user_detail_key_self(user_id: int) -> str:
-        return f"users:detail:{user_id}:self"
+    def user_detail_key_me(user_id: int) -> str:
+        return f"users:detail:{user_id}:me"
 
 
 class LoanCacheKey:
