@@ -13,20 +13,20 @@ from src.utils.enums import OrderBy, UserRole, UserSortField
 class UserRepositoryBase:
     @staticmethod
     async def get_user_by_email(
-        db: AsyncSession,
+        db_session: AsyncSession,
         email: str,
     ) -> User | None:
-        result = await db.execute(select(User).filter(User.email == email))
+        result = await db_session.execute(select(User).filter(User.email == email))
 
         return result.scalar_one_or_none()
 
     @staticmethod
     async def get_user_by_username_and_phone_number_with_session(
-        db: AsyncSession,
+        db_session: AsyncSession,
         username: str,
         phone_number: str,
     ) -> User | None:
-        result = await db.execute(
+        result = await db_session.execute(
             select(User)
             .options(joinedload(User.session))
             .filter(
@@ -38,7 +38,7 @@ class UserRepositoryBase:
 
     @staticmethod
     def apply_base_filters(
-        base_query: Select, filters: SearchUserBase | SearchUserAdmin | None
+        base_query: Select, filters: SearchUserBase | SearchUserAdmin
     ) -> Select:
         if filters is None:
             return base_query
@@ -47,20 +47,31 @@ class UserRepositoryBase:
             base_query = base_query.filter(
                 User.first_name.ilike(f"%{filters.first_name}%")
             )
+
         if filters.last_name:
             base_query = base_query.filter(
                 User.last_name.ilike(f"%{filters.last_name}%")
             )
+
         if filters.email:
             base_query = base_query.filter(User.email.ilike(f"%{filters.email}%"))
-        if filters.phone_number:
-            base_query = base_query.filter(
-                User.phone_number.ilike(f"%{filters.phone_number}%")
-            )
-        if filters.role:
-            base_query = base_query.filter(User.role == filters.role)
-        if filters.is_active is not None:
-            base_query = base_query.filter(User.is_active == filters.is_active)
+
+        if isinstance(filters, SearchUserAdmin):
+            if filters.username:
+                base_query = base_query.filter(
+                    User.username.ilike(f"%{filters.username}%")
+                )
+
+            if filters.phone_number:
+                base_query = base_query.filter(
+                    User.phone_number.ilike(f"%{filters.phone_number}%")
+                )
+
+            if filters.role:
+                base_query = base_query.filter(User.role == filters.role)
+
+            if filters.is_active is not None:
+                base_query = base_query.filter(User.is_active == filters.is_active)
 
         return base_query
 
@@ -78,29 +89,29 @@ class UserRepositoryBase:
 
     @staticmethod
     async def paginate(
-        db: AsyncSession,
+        db_session: AsyncSession,
         query: Select,
         skip: int,
         limit: int,
     ) -> tuple[list[User], int]:
 
-        count_result = await db.execute(
+        count_result = await db_session.execute(
             select(func.count()).select_from(query.subquery())
         )
 
         total = count_result.scalar_one()
 
-        result = await db.execute(query.offset(skip).limit(limit))
+        result = await db_session.execute(query.offset(skip).limit(limit))
 
         return result.scalars().all(), total
 
     @staticmethod
     async def get_users(
-        db: AsyncSession,
+        db_session: AsyncSession,
         *,
         excluded_roles: frozenset[UserRole] | None = None,
         allowed_roles: frozenset[UserRole] | None = None,
-        filters: SearchUserBase | SearchUserAdmin | None = None,
+        filters: SearchUserBase | SearchUserAdmin,
         sort_by: str = UserSortField.created_at,
         order: str = OrderBy.desc,
         skip: int = 0,
@@ -116,14 +127,14 @@ class UserRepositoryBase:
         query = UserRepositoryBase.apply_base_filters(query, filters)
         query = UserRepositoryBase.apply_sorting(query, sort_by, order)
 
-        return await UserRepositoryBase.paginate(db, query, skip, limit)
+        return await UserRepositoryBase.paginate(db_session, query, skip, limit)
 
     @staticmethod
     async def get_user_by_id(
-        db: AsyncSession,
+        db_session: AsyncSession,
         user_id: int,
         *,
-        load_session: bool = False,
+        load_auth: bool = False,
         load_activation: bool = False,
         allowed_roles: frozenset[UserRole] | None = None,
         excluded_roles: frozenset[UserRole] | None = None,
@@ -134,45 +145,11 @@ class UserRepositoryBase:
             query = query.filter(User.role.in_(allowed_roles))
         if excluded_roles:
             query = query.filter(User.role.not_in(excluded_roles))
-        if load_session:
-            query = query.options(joinedload(User.session))
+        if load_auth:
+            query = query.options(joinedload(User.user_auth))
         if load_activation:
             query = query.options(joinedload(User.activation))
 
-        result = await db.execute(query)
+        result = await db_session.execute(query)
 
         return result.scalar_one_or_none()
-
-
-class UserRepositoryAdmin:
-    @staticmethod
-    def _apply_admin_filters(base_query, filters: SearchUserAdmin) -> Select:
-        base_query = UserRepositoryBase.apply_base_filters(base_query, filters)
-
-        if filters.username:
-            base_query = base_query.filter(User.username.ilike(f"%{filters.username}%"))
-
-        return base_query
-
-    @staticmethod
-    async def get_users_admin(
-        db: AsyncSession,
-        skip: int,
-        limit: int,
-        filters: SearchUserAdmin | None = None,
-        sort_by: str = UserSortField.created_at,
-        order: str = OrderBy.desc,
-    ) -> tuple[list[User], int]:
-
-        base_query = select(User).filter(User.role != UserRole.system_admin)
-
-        query = UserRepositoryAdmin._apply_admin_filters(base_query, filters)
-
-        query = UserRepositoryBase.apply_sorting(query, sort_by, order)
-
-        return await UserRepositoryBase.paginate(
-            db=db,
-            query=query,
-            skip=skip,
-            limit=limit,
-        )
