@@ -61,7 +61,7 @@ def create_access_token(
     )
 
 
-def decode_access_token(access_token: str, settings: Settings) -> dict:
+def decode_access_token(*, access_token: str, settings: Settings) -> dict:
     try:
         payload = jwt.decode(
             jwt=access_token,
