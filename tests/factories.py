@@ -15,8 +15,8 @@ from src.core.security import (
     generate_reset_password_token,
     hash_password,
 )
-from src.email.enums import EmailType
-from src.email.models import PendingEmail
+from src.emailS.enums import EmailType
+from src.emailS.models import PendingEmail
 from src.inventories.models import Inventory
 from src.inventories.repository import InventoryRepository
 from src.users.models import User, UserActivation, UserRole, UserSession
@@ -291,6 +291,7 @@ async def make_inventory(
 
     return inventory
 
+
 async def make_failed_email(
     test_db: AsyncSession,
     *,
@@ -309,7 +310,7 @@ async def make_failed_email(
         triggered_by=triggered_by,
     )
     test_db.add(record)
-    
+
     await test_db.commit()
     await test_db.refresh(record)
 

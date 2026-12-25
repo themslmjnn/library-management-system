@@ -5,7 +5,7 @@ from src.inventories.repository import InventoryRepository
 from src.inventories.schemas import CreateInventory, SearchInventory
 from src.inventories.service import InventoryService
 from src.users.models import User
-from utils.custom_exceptions import BookNotFoundError, InventoryNotFoundError
+from utils.exceptions import BookNotFoundError, InventoryNotFoundError
 from tests.factories import (
     make_book,
     make_library_admin,

@@ -18,7 +18,7 @@ from src.auth.schemas import (
     LoginResponse,
     ResetPasswordRequest,
 )
-from src.core.cache import delete_cache
+from core.redis import delete_cache
 from src.core.config import settings
 from src.core.logging import get_logger
 from src.core.security import (
@@ -35,7 +35,7 @@ from src.core.security import (
 )
 from src.users.repository import UserRepositoryBase
 from src.utils.cache_keys import SessionCacheKey
-from src.utils.custom_exceptions import (
+from utils.exceptions import (
     AccountInactiveError,
     AccountLockedError,
     EmptyCredentialsError,

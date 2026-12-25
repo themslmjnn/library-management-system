@@ -9,7 +9,7 @@ from src.core.dependencies import BookQueryParams
 from src.core.enums import OrderBy
 from src.users.models import User
 from src.utils.cache_keys import BookCacheKey
-from src.utils.custom_exceptions import BookAlreadyExistsError, BookNotFoundError
+from utils.exceptions import BookAlreadyExistsError, BookNotFoundError
 from src.utils.enums import BookCategory
 from tests.factories import make_book
 

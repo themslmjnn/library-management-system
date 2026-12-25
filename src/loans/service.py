@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.books.repository import BookRepository
-from src.core.cache import get_cache, set_cache
+from core.redis import get_cache, set_cache
 from src.core.logging import get_logger
 from src.inventories.repository import InventoryRepository
 from src.loans.models import Loan
@@ -20,7 +20,7 @@ from src.loans.schemas import (
 from src.pagination import PaginatedResponse
 from src.users.repository import UserRepositoryBase
 from src.utils.cache_keys import LoanCacheKey
-from src.utils.custom_exceptions import (
+from utils.exceptions import (
     BookNotAvailableError,
     BookNotFoundError,
     LoanAlreadyReturnedError,

@@ -2,14 +2,14 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.enums import OrderBy
-from src.email.enums import EmailType
-from src.email.repository import PendingEmailRepository
+from src.emailS.enums import EmailType
+from src.emailS.repository import PendingEmailRepository
 from src.users.models import User, UserRole
 from src.users.repository import UserRepositoryBase
 from src.users.schemas import CreateUserBase
 from src.users.service import UserServiceStaff
 from src.utils.cache_keys import UserCacheKey
-from src.utils.custom_exceptions import (
+from utils.exceptions import (
     AccessDeniedError,
     UserNotFoundError,
 )

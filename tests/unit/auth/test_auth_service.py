@@ -16,7 +16,7 @@ from src.auth.service import AuthService
 from src.core.security import create_refresh_token, decode_access_token, verify_password
 from src.users.models import UserRole
 from src.users.repository import UserRepositoryBase
-from src.utils.custom_exceptions import (
+from utils.exceptions import (
     AccountInactiveError,
     AccountLockedError,
     EmptyCredentialsError,

@@ -92,6 +92,10 @@ class UserResponseMeDetailed(UserResponseBase):
     date_of_birth: date | None
     created_at: datetime
 
+class UpdateProfileAdmin(BaseModel):
+    first_name: str | None = Field(min_length=2, max_length=30, default=None)
+    last_name: str | None = Field(min_length=2, max_length=30, default=None)
+    date_of_birth: date | None = None
 
 class UpdateUser(BaseModel):
     username: str | None = Field(min_length=6, max_length=20, default=None)

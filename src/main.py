@@ -10,7 +10,7 @@ from src.core.config import settings
 from src.core.email_worker import run_email_worker
 from src.core.logging import get_logger, setup_logging
 from src.core.redis import close_redis, init_redis
-from src.email.router import router as email_router
+from src.emails.router import router as email_router
 from src.inventories.router import router as inventory_router
 from src.loans.router import router as loan_staff_router
 from src.loans.router_public import router as loan_router_public

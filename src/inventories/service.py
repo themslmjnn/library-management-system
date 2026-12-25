@@ -1,7 +1,7 @@
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.cache import delete_cache, get_cache, set_cache
+from core.redis import delete_cache, get_cache, set_cache
 from src.core.logging import get_logger
 from src.inventories.models import Inventory
 from src.inventories.repository import InventoryRepository
@@ -13,7 +13,7 @@ from src.inventories.schemas import (
 )
 from src.pagination import PaginatedResponse
 from src.utils.cache_keys import InventoryCacheKey
-from src.utils.custom_exceptions import InventoryNotFoundError, check_book_id_fkey_error
+from utils.exceptions import InventoryNotFoundError, check_book_id_fkey_error
 from src.utils.exception_constants import HTTP404
 from src.utils.helpers import ensure_exists
 

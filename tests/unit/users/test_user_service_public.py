@@ -6,8 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.config import settings
 from src.core.security import generate_email_change_code
-from src.email.enums import EmailType
-from src.email.repository import PendingEmailRepository
+from src.emailS.enums import EmailType
+from src.emailS.repository import PendingEmailRepository
 from src.users.models import User, UserRole
 from src.users.repository import UserRepositoryBase
 from src.users.schemas import (
@@ -18,7 +18,7 @@ from src.users.schemas import (
 )
 from src.users.service import UserServicePublic
 from src.utils.cache_keys import SessionCacheKey, UserCacheKey
-from src.utils.custom_exceptions import (
+from utils.exceptions import (
     ExpiredEmailChangeCodeError,
     IncorrectPasswordError,
     InvalidEmailChangeCodeError,

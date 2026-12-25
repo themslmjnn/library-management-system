@@ -4,12 +4,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.books.models import Book
 from src.books.repository import BookRepository
 from src.books.schemas import BookResponse, BookResponsePublic, CreateBook, UpdateBook
-from src.core.cache import delete_cache, get_cache, set_cache
+from core.redis import delete_cache, get_cache, set_cache
 from src.core.enums import OrderBy
 from src.core.logging import get_logger
 from src.pagination import PaginatedResponse
 from src.utils.cache_keys import BookCacheKey
-from src.utils.custom_exceptions import BookNotFoundError, check_unique_title_and_author
+from utils.exceptions import BookNotFoundError, check_unique_title_and_author
 from src.utils.enums import BookCategory
 from src.utils.exception_constants import HTTP404
 from src.utils.helpers import ensure_exists, update_object

@@ -1,3 +1,4 @@
+# 3. tests/unit/users/test_user_service_admin.py
 import asyncio
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, patch
@@ -6,8 +7,8 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.enums import OrderBy
-from src.email.enums import EmailType
-from src.email.repository import PendingEmailRepository
+from src.emailS.enums import EmailType
+from src.emailS.repository import PendingEmailRepository
 from src.users.models import User, UserRole
 from src.users.repository import UserRepositoryBase
 from src.users.schemas import (
@@ -18,7 +19,7 @@ from src.users.schemas import (
 )
 from src.users.service import UserServiceAdmin
 from src.utils.cache_keys import SessionCacheKey, UserCacheKey
-from src.utils.custom_exceptions import (
+from utils.exceptions import (
     AccessDeniedError,
     CannotCreateSystemAdminError,
     EmailAlreadyTakenError,

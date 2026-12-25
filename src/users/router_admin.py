@@ -97,13 +97,13 @@ async def activate_user(
 
 
 @router.patch("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def update_user(
+async def update_profile(
     db_session: db_session_dependency,
     redis: redis_dependency,
     current_user: Annotated[User, Depends(require_system_admin)],
     user_id: Annotated[int, Path(ge=1)],
     payload: UpdateUser,
 ):
-    return await UserServiceAdmin.update_user(
+    return await UserServiceAdmin.update_profile(
         db_session, redis, current_user.id, user_id, payload
     )

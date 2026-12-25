@@ -5,8 +5,8 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.email.enums import EmailType
-from src.email.repository import PendingEmailRepository
+from src.emailS.enums import EmailType
+from src.emailS.repository import PendingEmailRepository
 from src.users.models import User, UserRole
 from src.users.repository import UserRepositoryBase
 from src.users.schemas import CreateUserAdmin
