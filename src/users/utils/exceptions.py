@@ -1,0 +1,38 @@
+from fastapi import status
+
+from utils.exceptions import AppException
+
+
+# HTTP409
+class UsernameAlreadyTakenError(AppException):
+    status_code = status.HTTP_409_CONFLICT
+    detail = "Username is already taken"
+    error_code = "USERNAME_ALREADY_TAKEN"
+
+
+class PhoneNumberAlreadyTakenError(AppException):
+    status_code = status.HTTP_409_CONFLICT
+    detail = "Phone number is already taken"
+    error_code = "PHONE_NUMBER_ALREADY_TAKEN"
+
+
+class EmailAlreadyTakenError(AppException):
+    status_code = status.HTTP_409_CONFLICT
+    detail = "Email is already taken"
+    error_code = "EMAIL_ALREADY_TAKEN"
+
+
+# EXCEPTION HANDLERS
+def handle_username_integrity_error(constraint_name: str | None) -> None:
+    if constraint_name == "users_username_key":
+        raise UsernameAlreadyTakenError()
+
+
+def handle_phone_number_integrity_error(constraint_name: str | None) -> None:
+    if constraint_name == "users_phone_number_key":
+        raise PhoneNumberAlreadyTakenError()
+
+
+def handle_email_integrity_error(constraint_name: str | None) -> None:
+    if constraint_name == "users_email_key":
+        raise EmailAlreadyTakenError()
