@@ -9,11 +9,7 @@ from src.core.config import get_settings
 logger = structlog.get_logger(__name__)
 
 
-async def send_via_mailtrap(
-    subject: str,
-    to_email: str,
-    html_body: str,
-) -> None:
+async def send_via_mailtrap(subject: str, to_email: str, html_body: str) -> None:
     settings = get_settings()
 
     message = MIMEMultipart("alternative")
