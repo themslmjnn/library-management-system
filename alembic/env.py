@@ -5,11 +5,7 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-import src.books.models
-import src.emails.models
-import src.inventories.models
-import src.loans.models
-import src.users.models
+import src.models  # noqa: F401
 from alembic import context
 from src.core.config import settings
 
