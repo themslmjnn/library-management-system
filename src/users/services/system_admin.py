@@ -1,0 +1,101 @@
+from datetime import UTC, datetime, timedelta
+
+import structlog
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth.models.activation import UserActivation
+from src.core.config import Settings
+from src.core.email_delivery.templates.account_activation import (
+    build_account_activation_email,
+)
+from src.core.security.helpers import generate_token
+from src.core.utils.helpers import get_integrity_error_constraint_name
+from src.emails.models import Email
+from src.users.models.user import User
+from src.users.schemas import system_admin as user_schemas
+from src.users.utils import exceptions as user_exceptions
+from src.utils.enums import EmailType
+
+logger = structlog.get_logger(__name__)
+
+
+async def create_user(
+    db_session: AsyncSession,
+    actor_id: int,
+    payload: user_schemas.CreateUserAdmin,
+    settings: Settings,
+) -> User:
+    try:
+        new_user = User(
+            username=payload.username,
+            first_name=payload.first_name,
+            last_name=payload.last_name,
+            date_of_birth=payload.date_of_birth,
+            email=payload.email,
+            phone_number=payload.phone_number,
+            role=payload.role,
+            is_active=False,
+            created_by=actor_id,
+        )
+
+        db_session.add(new_user)
+        await db_session.flush()
+
+        new_user_id = new_user.id
+        new_user_email = new_user.email
+
+        raw_activation_token, hashed_activation_token = generate_token()
+        activation_token_expires_at = datetime.now(UTC) + timedelta(
+            hours=settings.ACTIVATION_TOKEN_EXPIRES_HOURS
+        )
+
+        db_session.add(
+            UserActivation(
+                user_id=new_user_id,
+                activation_token_hash=hashed_activation_token,
+                activation_token_expires_at=activation_token_expires_at,
+            )
+        )
+
+        subject, html_body = build_account_activation_email(
+            new_user_email, raw_activation_token, settings
+        )
+
+        db_session.add(
+            Email(
+                recipient_email=new_user_email,
+                subject=subject,
+                html_body=html_body,
+                email_type=EmailType.ACCOUNT_ACTIVATION,
+                triggered_by=actor_id,
+            )
+        )
+
+        await db_session.commit()
+
+    except IntegrityError as exc:
+        await db_session.rollback()
+
+        constraint_name = get_integrity_error_constraint_name(exc)
+
+        logger.warning(
+            "user_creation_failed",
+            actor_id=actor_id,
+            failure_reason="integrity_error",
+            constraint_name=constraint_name,
+        )
+
+        user_exceptions.handle_username_integrity_error(constraint_name)
+        user_exceptions.handle_phone_number_integrity_error(constraint_name)
+        user_exceptions.handle_email_integrity_error(constraint_name)
+
+        raise
+
+    logger.info(
+        "user_created",
+        actor_id=actor_id,
+        new_user_id=new_user_id,
+    )
+
+    return new_user
