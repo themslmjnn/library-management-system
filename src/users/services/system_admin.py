@@ -4,11 +4,11 @@ import structlog
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.email_delivery.templates.activate_account import (
+    build_activate_account_email,
+)
 from src.auth.models.activation import UserActivation
 from src.core.config import Settings
-from src.core.email_delivery.templates.account_activation import (
-    build_account_activation_email,
-)
 from src.core.security.helpers import generate_token
 from src.core.utils.helpers import get_integrity_error_constraint_name
 from src.emails.models import Email
@@ -22,6 +22,7 @@ logger = structlog.get_logger(__name__)
 
 async def create_user(
     db_session: AsyncSession,
+    *,
     actor_id: int,
     payload: user_schemas.CreateUserAdmin,
     settings: Settings,
@@ -58,7 +59,7 @@ async def create_user(
             )
         )
 
-        subject, html_body = build_account_activation_email(
+        subject, html_body = build_activate_account_email(
             new_user_email, raw_activation_token, settings
         )
 
