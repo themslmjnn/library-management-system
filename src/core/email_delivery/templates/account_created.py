@@ -1,9 +1,12 @@
 import html
 
+from core.email_delivery.service import send_email
 from src.core.config import Settings
 
 
-def build_account_created_email(email: str, settings: Settings) -> tuple[str, str]:
+async def send_account_created_notification(
+    email: str, settings: Settings
+) -> tuple[str, str]:
     login_link = f"{settings.APP_URL}/login"
 
     subject = "Your Avesto Library account has been created"
@@ -188,4 +191,8 @@ def build_account_created_email(email: str, settings: Settings) -> tuple[str, st
         </html>
     """
 
-    return subject, html_body
+    await send_email(
+        subject,
+        email,
+        html_body,
+    )

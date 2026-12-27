@@ -18,3 +18,6 @@ def require_roles(*roles: UserRole):
 
 
 SystemAdminDep = Annotated[CurrentUser, Depends(require_roles(UserRole.system_admin))]
+StaffMemberDep = Annotated[
+    CurrentUser, Depends(require_roles(UserRole.library_admin, UserRole.receptionist))
+]
