@@ -12,8 +12,8 @@ from src.core.config import Settings
 from src.core.security.helpers import generate_token
 from src.core.utils.helpers import get_integrity_error_constraint_name
 from src.emails.models import Email
+from src.users import schemas as user_schemas
 from src.users.models.user import User
-from src.users.schemas import system_admin as user_schemas
 from src.users.utils import exceptions as user_exceptions
 from src.utils.enums import EmailType
 
