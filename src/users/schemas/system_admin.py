@@ -1,7 +1,7 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from src.utils import validators as field_validators
 from src.utils.enums import UserRole
@@ -53,3 +53,22 @@ class CreateUserAdmin(CreateUserBase):
     role: Literal[
         UserRole.library_admin, UserRole.receptionist, UserRole.member, UserRole.guest
     ]
+
+
+class UserResponseBase(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    first_name: str
+    last_name: str
+    email: EmailStr
+    phone_number: str
+
+
+class UserResponseAdminDetailed(UserResponseBase):
+    username: str
+    date_of_birth: date | None
+    role: UserRole
+    is_active: bool
+    created_by: int | None
+    created_at: datetime
