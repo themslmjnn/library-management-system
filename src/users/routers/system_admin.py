@@ -1,9 +1,14 @@
-from fastapi import APIRouter, status
+from typing import Annotated
 
-from src.core.dependencies import DBSessionDep, SettingsDep
+from fastapi import APIRouter, Query, status
+
+from src.core.dependencies import DBSessionDep, PaginationDep, SettingsDep
+from src.core.pagination.schemas import PaginatedResponse
 from src.core.security.authorization import SystemAdminDep
+from src.core.utils.enums import OrderBy
 from src.users import schemas as user_schemas
 from src.users.services import system_admin as admin_user_service
+from src.users.utils.enums import UserSortField
 
 router = APIRouter(tags=["Users Module - System Admin"])
 
@@ -24,4 +29,27 @@ async def create_user(
         actor_id=authenticated_user.id,
         payload=payload,
         settings=settings,
+    )
+
+
+@router.get(
+    "/admin/users",
+    response_model=PaginatedResponse[user_schemas.UserResponseBase],
+    status_code=status.HTTP_200_OK,
+)
+async def list_users(
+    db_session: DBSessionDep,
+    _authenticated_user: SystemAdminDep,
+    pagination: PaginationDep,
+    filters: Annotated[user_schemas.UserFilters, Query()],
+    sort_by: UserSortField = UserSortField.created_at,
+    order: OrderBy = OrderBy.desc,
+):
+    return await admin_user_service.list_users(
+        db_session,
+        skip=pagination.skip,
+        limit=pagination.limit,
+        filters=filters,
+        sort_by=sort_by,
+        order=order,
     )

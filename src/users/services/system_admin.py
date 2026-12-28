@@ -4,18 +4,23 @@ import structlog
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.email_delivery.templates.activate_account import (
-    build_activate_account_email,
-)
 from src.auth.models.activation import UserActivation
 from src.core.config import Settings
+from src.core.email_delivery.templates.activate_account import (
+    build_activate_account_email,
+)
+from src.core.pagination.schemas import PaginatedResponse
+from src.core.pagination.utils import calculate_has_more
 from src.core.security.helpers import generate_token
+from src.core.utils.enums import OrderBy
 from src.core.utils.helpers import get_integrity_error_constraint_name
 from src.emails.models import Email
 from src.users import schemas as user_schemas
 from src.users.models.user import User
+from src.users.repository import UserRepository
 from src.users.utils import exceptions as user_exceptions
-from src.utils.enums import EmailType
+from src.users.utils.enums import UserSortField
+from src.utils.enums import EmailType, UserRole
 
 logger = structlog.get_logger(__name__)
 
@@ -100,3 +105,31 @@ async def create_user(
     )
 
     return new_user
+
+
+async def list_users(
+    db_session: AsyncSession,
+    *,
+    skip: int,
+    limit: int,
+    filters: user_schemas.UserFilters,
+    sort_by: UserSortField,
+    order: OrderBy,
+) -> PaginatedResponse[User]:
+    users, total = await UserRepository.list_users(
+        db_session,
+        excluded_roles=frozenset({UserRole.system_admin}),
+        skip=skip,
+        limit=limit,
+        filters=filters,
+        sort_by=sort_by,
+        order=order,
+    )
+
+    return PaginatedResponse(
+        items=users,
+        total=total,
+        skip=skip,
+        limit=limit,
+        has_more=calculate_has_more(skip, limit, total),
+    )
