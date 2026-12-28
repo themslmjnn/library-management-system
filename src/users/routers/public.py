@@ -1,7 +1,7 @@
 from fastapi import APIRouter, status
 
 from core.security.authentication import AuthenticatedUserDep
-from src.core.dependencies import DBSessionDep
+from src.core.dependencies import DBSessionDep, SettingsDep
 from src.users import schemas as user_schemas
 from src.users.services import public as user_service
 

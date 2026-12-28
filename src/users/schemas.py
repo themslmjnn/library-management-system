@@ -167,16 +167,3 @@ class UserFilters(BaseModel):
     phone_number: str | None = Field(min_length=3, max_length=20, default=None)
     role: UserRole | None = None
     is_active: bool | None = None
-
-
-class EmailChangeRequest(BaseModel):
-    new_email: EmailStr
-
-    @field_validator("new_email")
-    @classmethod
-    def _validate_email(cls, v: str) -> str:
-        return v.strip().lower()
-
-
-class ConfirmEmailChange(BaseModel):
-    code: str
