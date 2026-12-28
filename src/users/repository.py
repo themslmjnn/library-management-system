@@ -226,3 +226,11 @@ class UserRepository:
         stmt = UserRepository.apply_sorting(stmt, sort_by, order)
 
         return await paginate(db_session, stmt, skip, limit)
+
+    @staticmethod
+    async def get_by_id(db_session: AsyncSession, user_id: int) -> User | None:
+        stmt = select(User).where(User.id == user_id)
+
+        result = await db_session.execute(stmt)
+
+        return result.scalar_one_or_none()
