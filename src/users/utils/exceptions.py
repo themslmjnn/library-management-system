@@ -3,6 +3,13 @@ from fastapi import status
 from utils.exceptions import AppException
 
 
+# HTTP404
+class UserNotFoundError(AppException):
+    status_code = status.HTTP_404_NOT_FOUND
+    detail = "User not found"
+    error_code = "USER_NOT_FOUND"
+
+
 # HTTP409
 class UsernameAlreadyTakenError(AppException):
     status_code = status.HTTP_409_CONFLICT
