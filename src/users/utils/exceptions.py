@@ -29,6 +29,12 @@ class EmailAlreadyTakenError(AppException):
     error_code = "EMAIL_ALREADY_TAKEN"
 
 
+class UserAlreadyInactiveError(AppException):
+    status_code = status.HTTP_409_CONFLICT
+    detail = "User is already inactive"
+    error_code = "USER_ALREADY_INACTIVE"
+
+
 # EXCEPTION HANDLERS
 def handle_username_integrity_error(constraint_name: str | None) -> None:
     if constraint_name == "users_username_key":
