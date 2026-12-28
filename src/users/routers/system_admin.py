@@ -69,6 +69,24 @@ async def get_user(
 
 
 @router.patch(
+    "/admin/users/{user_id}/identity",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def update_user_identity(
+    db_session: DBSessionDep,
+    authenticated_user: SystemAdminDep,
+    user_id: IntIdPathDep,
+    payload: user_schemas.UpdateUserIdentityAdmin,
+):
+    await admin_user_service.update_user_identity(
+        db_session,
+        actor_id=authenticated_user.user_id,
+        target_user_id=user_id,
+        payload=payload,
+    )
+
+
+@router.patch(
     "/admin/users/{user_id}/deactivate",
     status_code=status.HTTP_204_NO_CONTENT,
 )

@@ -147,6 +147,63 @@ async def get_user(
     return user
 
 
+async def update_user_identity(
+    db_session: AsyncSession,
+    *,
+    actor_id: int,
+    target_user_id: int,
+    payload: user_schemas.UpdateUserIdentityAdmin,
+) -> None:
+    user = await UserRepository.get_by_id(
+        db_session,
+        user_id=target_user_id,
+        excluded_roles=frozenset({UserRole.system_admin}),
+    )
+    if user is None:
+        raise user_exceptions.UserNotFoundError()
+
+    if not payload.model_dump(exclude_unset=True):
+        return
+
+    try:
+        is_new_value = False
+
+        for field, value in payload.model_dump(exclude_unset=True).items():
+            if getattr(user, field) != value:
+                setattr(user, field, value)
+
+                is_new_value = True
+
+        if not is_new_value:
+            return
+
+        await db_session.commit()
+
+    except IntegrityError as exc:
+        await db_session.rollback()
+
+        constraint_name = get_integrity_error_constraint_name(exc)
+
+        logger.warning(
+            "updating_user_identity_failed",
+            actor_id=actor_id,
+            target_user_id=target_user_id,
+            failure_reason="integrity_error",
+            constraint_name=constraint_name,
+        )
+
+        user_exceptions.handle_phone_number_integrity_error(constraint_name)
+
+        raise
+
+    logger.info(
+        "user_identity_updated",
+        actor_id=actor_id,
+        target_user_id=target_user_id,
+        method="admin_update",
+    )
+
+
 async def deactivate_user(
     db_session: AsyncSession,
     *,

@@ -89,6 +89,28 @@ class UserResponseMeDetailed(UserResponseBase):
     created_at: datetime
 
 
+class UpdateUserIdentityAdmin(BaseModel):
+    first_name: str | None = Field(min_length=2, max_length=30, default=None)
+    last_name: str | None = Field(min_length=2, max_length=30, default=None)
+    date_of_birth: date | None = None
+
+    @field_validator("first_name")
+    @classmethod
+    def _validate_first_name(cls, first_name: str | None) -> str | None:
+        if first_name is None:
+            return None
+
+        return field_validators.validate_first_name(first_name)
+
+    @field_validator("last_name")
+    @classmethod
+    def _validate_last_name(cls, last_name: str | None) -> str | None:
+        if last_name is None:
+            return None
+
+        return field_validators.validate_first_name(last_name)
+
+
 class UpdateProfileAdmin(BaseModel):
     first_name: str | None = Field(min_length=2, max_length=30, default=None)
     last_name: str | None = Field(min_length=2, max_length=30, default=None)
