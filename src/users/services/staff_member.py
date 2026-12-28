@@ -213,3 +213,42 @@ async def deactivate_user(
         actor_id=actor.id,
         target_user_id=target_user_id,
     )
+
+
+async def reactivate_user(
+    db_session: AsyncSession, *, actor: CurrentUser, target_user_id: int
+) -> None:
+    if actor.role == UserRole.library_admin:
+        allowed_roles = frozenset(
+            {UserRole.receptionist, UserRole.member, UserRole.guest}
+        )
+    elif actor.role == UserRole.receptionist:
+        allowed_roles = frozenset({UserRole.member, UserRole.guest})
+
+    user = await UserRepository.get_by_id(
+        db_session,
+        user_id=target_user_id,
+        allowed_roles=allowed_roles,
+    )
+    if user is None:
+        raise user_exceptions.UserNotFoundError()
+
+    if user.is_active:
+        logger.warning(
+            "user_activation_denied",
+            actor_id=actor.id,
+            target_user_id=target_user_id,
+            denial_reason="user_is_already_active",
+        )
+
+        raise user_exceptions.UserAlreadyActiveError()
+
+    user.is_active = True
+
+    await db_session.commit()
+
+    logger.info(
+        "user_activated",
+        actor_id=actor.id,
+        target_user_id=target_user_id,
+    )
