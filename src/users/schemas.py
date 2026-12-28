@@ -110,73 +110,43 @@ class UpdateUserIdentityAdmin(BaseModel):
 
         return field_validators.validate_first_name(last_name)
 
+    @field_validator("date_of_birth")
+    @classmethod
+    def _validate_date_of_birth(cls, date_of_birth: date | None) -> date | None:
+        if date_of_birth is None:
+            return None
 
-class UpdateProfileAdmin(BaseModel):
-    first_name: str | None = Field(min_length=2, max_length=30, default=None)
-    last_name: str | None = Field(min_length=2, max_length=30, default=None)
-    date_of_birth: date | None = None
+        return field_validators.validate_date_of_birth(date_of_birth)
 
 
-class UpdateUser(BaseModel):
+class UpdateUserCredentialsAdmin(BaseModel):
     username: str | None = Field(min_length=6, max_length=20, default=None)
-    first_name: str | None = Field(min_length=2, max_length=30, default=None)
-    last_name: str | None = Field(min_length=2, max_length=30, default=None)
-    date_of_birth: date | None = None
     email: EmailStr | None = None
     phone_number: str | None = Field(min_length=7, max_length=20, default=None)
 
-    @field_validator("date_of_birth", mode="after")
-    @classmethod
-    def validate_date_of_birth(cls, field: date | None) -> date | None:
-        if field is None:
-            return None
-        return field_validators.validate_date_of_birth(field)
-
-    @field_validator("phone_number", mode="after")
-    @classmethod
-    def validate_phone_number(cls, field: str | None) -> str | None:
-        if field is None:
-            return None
-        return field_validators.validate_phone_number(field)
-
     @field_validator("username")
     @classmethod
-    def _validate_username(cls, v: str | None) -> str | None:
-        if v is None:
+    def _validate_username(cls, username: str | None) -> str | None:
+        if username is None:
             return None
 
-        return field_validators.validate_username(v)
-
-    @field_validator("first_name")
-    @classmethod
-    def _validate_first_name(cls, v: str | None) -> str | None:
-        if v is None:
-            return None
-
-        return field_validators.validate_first_name(v)
-
-    @field_validator("last_name")
-    @classmethod
-    def _validate_last_name(cls, v: str | None) -> str | None:
-        return field_validators.validate_last_name(v)
-
-    @field_validator("date_of_birth")
-    @classmethod
-    def _validate_date_of_birth(cls, v: date | None) -> date | None:
-        if v is None:
-            return None
-
-        return field_validators.validate_date_of_birth(v)
+        return field_validators.validate_username(username)
 
     @field_validator("email")
     @classmethod
-    def _validate_email(cls, v: str | None) -> str | None:
-        return v.strip().lower()
+    def _normalise_email(cls, email: str | None) -> str | None:
+        if email is None:
+            return None
+
+        return email.strip().lower()
 
     @field_validator("phone_number")
     @classmethod
-    def _validate_phone_number(cls, v: str | None) -> str | None:
-        return field_validators.validate_phone_number(v)
+    def _validate_phone_number(cls, phone_number: str | None) -> str | None:
+        if phone_number is None:
+            return None
+
+        return field_validators.validate_phone_number(phone_number)
 
 
 class UpdateMePassword(BaseModel):
