@@ -32,3 +32,19 @@ async def get_my_profile(
     return await user_service.get_my_profile(
         db_session, user_id=authenticated_user.user_id
     )
+
+
+@router.patch(
+    "/admin/users/{user_id}/identity",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def update_my_identity(
+    db_session: DBSessionDep,
+    authenticated_user: AuthenticatedUserDep,
+    payload: user_schemas.UpdateUserIdentityAdmin,
+):
+    await user_service.update_my_identity(
+        db_session,
+        user_id=authenticated_user.user_id,
+        payload=payload,
+    )
