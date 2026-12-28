@@ -13,7 +13,7 @@ from src.core.config import Settings
 from src.core.security.helpers import hash_password, verify_password
 from src.core.utils.helpers import get_integrity_error_constraint_name
 from src.users import schemas as user_schemas
-from src.users.models.user import User
+from src.users.models import User
 from src.users.utils import exceptions as user_exceptions
 from users.repository import UserRepository
 from utils.enums import UserRole

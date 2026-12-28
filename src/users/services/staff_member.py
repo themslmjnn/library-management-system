@@ -19,7 +19,7 @@ from src.core.utils.helpers import get_integrity_error_constraint_name
 from src.emails.models import Email
 from src.emails.utils.enums import EmailType
 from src.users import schemas as user_schemas
-from src.users.models.user import User
+from src.users.models import User
 from src.users.repository import UserRepository
 from src.users.utils import exceptions as user_exceptions
 from src.users.utils.enums import UserSortField

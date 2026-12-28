@@ -4,7 +4,7 @@ from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.pagination.utils import paginate
-from src.users.models.user import User
+from users.user import User
 from src.users.schemas import UserFilters
 from src.utils.enums import OrderBy, UserRole, UserSortField
 
