@@ -130,3 +130,55 @@ async def update_my_identity(
         user_id=user_id,
         method="self_service",
     )
+
+
+async def update_my_credentials(
+    db_session: AsyncSession,
+    user_id: int,
+    payload: user_schemas.UpdateUserCredentialsAdmin,
+) -> None:
+    user = await UserRepository.get_by_id(
+        db_session,
+        user_id=user_id,
+        excluded_roles=frozenset({UserRole.member}),
+    )
+    if user is None:
+        raise user_exceptions.UserNotFoundError()
+
+    if not payload.model_dump(exclude_unset=True):
+        return
+
+    try:
+        is_new_value = False
+
+        for field, value in payload.model_dump(exclude_unset=True).items():
+            if getattr(user, field) != value:
+                setattr(user, field, value)
+
+                is_new_value = True
+
+        if not is_new_value:
+            return
+
+        await db_session.commit()
+
+    except IntegrityError as exc:
+        await db_session.rollback()
+
+        constraint_name = get_integrity_error_constraint_name(exc)
+
+        logger.warning(
+            "updating_user_credentials_failed",
+            user_id=user_id,
+            failure_reason="integrity_error",
+            constraint_name=constraint_name,
+            method="self_service",
+        )
+
+        raise
+
+    logger.info(
+        "user_credentials_updated",
+        user_id=user_id,
+        method="self_service",
+    )
