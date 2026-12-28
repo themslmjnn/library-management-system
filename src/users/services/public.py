@@ -2,13 +2,15 @@ import structlog
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from auth.repositories.session import SessionRepository
 from core.email_delivery.service import send_email_in_background
 from core.email_delivery.templates.account_created import (
     send_account_created_notification,
 )
 from emails.utils.enums import EmailType
+from src.auth import exceptions as auth_exceptions
 from src.core.config import Settings
-from src.core.security.helpers import hash_password
+from src.core.security.helpers import hash_password, verify_password
 from src.core.utils.helpers import get_integrity_error_constraint_name
 from src.users import schemas as user_schemas
 from src.users.models.user import User
@@ -179,6 +181,49 @@ async def update_my_credentials(
 
     logger.info(
         "user_credentials_updated",
+        user_id=user_id,
+        method="self_service",
+    )
+
+
+async def update_my_password(
+    db_session: AsyncSession,
+    user_id: int,
+    payload: user_schemas.UpdateMyPassword,
+) -> None:
+    user = await UserRepository.get_by_id(
+        db_session,
+        user_id=user_id,
+        excluded_roles=frozenset({UserRole.member}),
+    )
+    if user is None:
+        raise user_exceptions.UserNotFoundError()
+
+    is_current_password_valid = verify_password(
+        payload.current_password, user.password_hash
+    )
+
+    if not is_current_password_valid:
+        logger.warning(
+            "password_change_denied",
+            user_id=user_id,
+            denial_reason="incorrect_current_password",
+            method="self_service",
+        )
+
+        raise auth_exceptions.IncorrectCurrentPasswordError()
+
+    if payload.current_password == payload.new_password:
+        raise auth_exceptions.SamePasswordError()
+
+    user.password_hash = hash_password(payload.new_password)
+
+    await SessionRepository.increment_access_token_version(db_session, user_id)
+
+    await db_session.commit()
+
+    logger.info(
+        "password_updated",
         user_id=user_id,
         method="self_service",
     )

@@ -64,3 +64,19 @@ async def update_my_credentials(
         user_id=authenticated_user.user_id,
         payload=payload,
     )
+
+
+@router.patch(
+    "/users/me/password",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def update_my_password(
+    db_session: DBSessionDep,
+    authenticated_user: AuthenticatedUserDep,
+    payload: user_schemas.UpdateMyPassword,
+):
+    await user_service.update_my_password(
+        db_session,
+        user_id=authenticated_user.user_id,
+        payload=payload,
+    )

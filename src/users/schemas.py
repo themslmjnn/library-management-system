@@ -149,14 +149,14 @@ class UpdateUserCredentialsAdmin(BaseModel):
         return field_validators.validate_phone_number(phone_number)
 
 
-class UpdateMePassword(BaseModel):
-    old_password: str
-    new_password: str = Field(min_length=8)
+class UpdateMyPassword(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=100)
 
     @field_validator("new_password")
     @classmethod
-    def _validate_password_strength(cls, v: str) -> str:
-        return field_validators.validate_password(v)
+    def _validate_password_strength(cls, new_password: str) -> str:
+        return field_validators.validate_password(new_password)
 
 
 class UserFilters(BaseModel):
