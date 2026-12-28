@@ -1,7 +1,7 @@
 from collections.abc import AsyncGenerator
 from typing import Annotated
 
-from fastapi import Depends, Query
+from fastapi import Depends, Path, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.config import Settings, get_settings
@@ -25,6 +25,9 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 # PAGINATION
 PaginationDep = Annotated[PaginationParams, Query()]
+
+# PATH PARAMETERS
+IntIdPathDep = Annotated[int, Path(ge=1, le=2147483647)]
 
 
 class BookQueryParams(PaginationParams):
