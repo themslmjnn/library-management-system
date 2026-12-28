@@ -35,6 +35,12 @@ class UserAlreadyInactiveError(AppException):
     error_code = "USER_ALREADY_INACTIVE"
 
 
+class UserAlreadyActiveError(AppException):
+    status_code = status.HTTP_409_CONFLICT
+    detail = "User is already active"
+    error_code = "USER_ALREADY_ACTIVE"
+
+
 # EXCEPTION HANDLERS
 def handle_username_integrity_error(constraint_name: str | None) -> None:
     if constraint_name == "users_username_key":
