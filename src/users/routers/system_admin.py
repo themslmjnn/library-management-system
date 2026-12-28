@@ -26,7 +26,7 @@ async def create_user(
 ):
     return await admin_user_service.create_user(
         db_session,
-        actor_id=authenticated_user.id,
+        actor_id=authenticated_user.user_id,
         payload=payload,
         settings=settings,
     )

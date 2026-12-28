@@ -13,6 +13,7 @@ from src.core.utils.helpers import get_integrity_error_constraint_name
 from src.users import schemas as user_schemas
 from src.users.models.user import User
 from src.users.utils import exceptions as user_exceptions
+from users.repository import UserRepository
 from utils.enums import UserRole
 
 logger = structlog.get_logger(__name__)
@@ -67,3 +68,13 @@ async def create_account(
     logger.info("account_created", new_user_id=new_user_id)
 
     return new_user
+
+
+async def get_my_profile(
+    db_session: AsyncSession, user_id: int
+) -> user_schemas.UserResponseMeDetailed:
+    user = await UserRepository.get_by_id(db_session, user_id)
+    if user is None:
+        raise user_exceptions.UserNotFoundError()
+
+    return user
