@@ -118,7 +118,6 @@ async def list_users(
 ) -> PaginatedResponse[User]:
     users, total = await UserRepository.list_users(
         db_session,
-        excluded_roles=frozenset({UserRole.system_admin}),
         skip=skip,
         limit=limit,
         filters=filters,
@@ -133,3 +132,15 @@ async def list_users(
         limit=limit,
         has_more=calculate_has_more(skip, limit, total),
     )
+
+
+async def get_user(
+    db_session: AsyncSession, user_id: int
+) -> user_schemas.UserResponseDetailed:
+    user = await UserRepository.get_by_id(
+        db_session, user_id, excluded_roles=frozenset({UserRole.system_admin})
+    )
+    if user is None:
+        raise user_exceptions.UserNotFoundError()
+
+    return user
