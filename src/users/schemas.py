@@ -1,11 +1,10 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-from src.users.models import UserRole
 from src.utils import validators as field_validators
-from src.utils.base_schema import BaseSchema
+from src.utils.enums import UserRole
 
 
 class CreateUserBase(BaseModel):
@@ -18,36 +17,36 @@ class CreateUserBase(BaseModel):
 
     @field_validator("username")
     @classmethod
-    def _validate_username(cls, v: str) -> str:
-        return field_validators.validate_username(v)
+    def _validate_username(cls, username: str) -> str:
+        return field_validators.validate_username(username)
 
     @field_validator("first_name")
     @classmethod
-    def _validate_first_name(cls, v: str) -> str:
-        return field_validators.validate_first_name(v)
+    def _validate_first_name(cls, first_name: str) -> str:
+        return field_validators.validate_first_name(first_name)
 
     @field_validator("last_name")
     @classmethod
-    def _validate_last_name(cls, v: str) -> str:
-        return field_validators.validate_last_name(v)
+    def _validate_last_name(cls, last_name: str) -> str:
+        return field_validators.validate_last_name(last_name)
 
     @field_validator("date_of_birth")
     @classmethod
-    def _validate_date_of_birth(cls, v: date | None) -> date | None:
-        if v is None:
+    def _validate_date_of_birth(cls, date_of_birth: date | None) -> date | None:
+        if date_of_birth is None:
             return None
 
-        return field_validators.validate_date_of_birth(v)
+        return field_validators.validate_date_of_birth(date_of_birth)
 
     @field_validator("email")
     @classmethod
-    def _validate_email(cls, v: str) -> str:
-        return v.strip().lower()
+    def _normalise_email(cls, email: str) -> str:
+        return email.strip().lower()
 
     @field_validator("phone_number")
     @classmethod
-    def _validate_phone_number(cls, v: str) -> str:
-        return field_validators.validate_phone_number(v)
+    def _validate_phone_number(cls, phone_number: str) -> str:
+        return field_validators.validate_phone_number(phone_number)
 
 
 class CreateUserAdmin(CreateUserBase):
@@ -57,15 +56,17 @@ class CreateUserAdmin(CreateUserBase):
 
 
 class CreateUserPublic(CreateUserBase):
-    password: str
+    password: str = Field(min_length=8, max_length=100)
 
     @field_validator("password")
     @classmethod
-    def validate_password_strength(cls, v: str) -> str:
-        return field_validators.validate_password(v)
+    def validate_password_strength(cls, password: str) -> str:
+        return field_validators.validate_password(password)
 
 
-class UserResponseBase(BaseSchema):
+class UserResponseBase(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     first_name: str
     last_name: str
@@ -73,18 +74,13 @@ class UserResponseBase(BaseSchema):
     phone_number: str
 
 
-class UserResponseAdminDetailed(UserResponseBase):
+class UserResponseDetailed(UserResponseBase):
     username: str
-    date_of_birth: date | None
+    date_of_birth: date
     created_at: datetime
     role: UserRole
     is_active: bool
-    created_by: int | None = None
-
-
-class UserResponseStaffDetailed(UserResponseBase):
-    role: UserRole
-    is_active: bool
+    created_by: int | None
 
 
 class UserResponseMeDetailed(UserResponseBase):
@@ -92,10 +88,12 @@ class UserResponseMeDetailed(UserResponseBase):
     date_of_birth: date | None
     created_at: datetime
 
+
 class UpdateProfileAdmin(BaseModel):
     first_name: str | None = Field(min_length=2, max_length=30, default=None)
     last_name: str | None = Field(min_length=2, max_length=30, default=None)
     date_of_birth: date | None = None
+
 
 class UpdateUser(BaseModel):
     username: str | None = Field(min_length=6, max_length=20, default=None)
@@ -169,14 +167,11 @@ class UpdateMePassword(BaseModel):
         return field_validators.validate_password(v)
 
 
-class SearchUserBase(BaseModel):
+class UserFilters(BaseModel):
+    username: str | None = Field(min_length=3, max_length=20, default=None)
     first_name: str | None = Field(min_length=3, max_length=30, default=None)
     last_name: str | None = Field(min_length=3, max_length=30, default=None)
     email: str | None = Field(min_length=3, max_length=20, default=None)
-
-
-class SearchUserAdmin(SearchUserBase):
-    username: str | None = Field(min_length=3, max_length=20, default=None)
     phone_number: str | None = Field(min_length=3, max_length=20, default=None)
     role: UserRole | None = None
     is_active: bool | None = None
