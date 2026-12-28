@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models.activation import UserActivation
+from src.auth.repositories.session import SessionRepository
 from src.core.config import Settings
 from src.core.email_delivery.templates.activate_account import (
     build_activate_account_email,
@@ -168,3 +169,47 @@ async def get_user(
         raise user_exceptions.UserNotFoundError()
 
     return user
+
+
+async def deactivate_user(
+    db_session: AsyncSession,
+    *,
+    actor: CurrentUser,
+    target_user_id: int,
+) -> None:
+    if actor.role == UserRole.library_admin:
+        allowed_roles = frozenset(
+            {UserRole.receptionist, UserRole.member, UserRole.guest}
+        )
+    elif actor.role == UserRole.receptionist:
+        allowed_roles = frozenset({UserRole.member, UserRole.guest})
+
+    user = await UserRepository.get_by_id(
+        db_session,
+        user_id=target_user_id,
+        allowed_roles=allowed_roles,
+    )
+    if user is None:
+        raise user_exceptions.UserNotFoundError()
+
+    if not user.is_active:
+        logger.warning(
+            "user_deactivation_denied",
+            actor_id=actor.id,
+            target_user_id=target_user_id,
+            denial_reason="user_is_already_inactive",
+        )
+
+        raise user_exceptions.UserAlreadyInactiveError()
+
+    user.is_active = False
+
+    await SessionRepository.increment_access_token_version(db_session, target_user_id)
+
+    await db_session.commit()
+
+    logger.info(
+        "user_deactivated",
+        actor_id=actor.id,
+        target_user_id=target_user_id,
+    )
