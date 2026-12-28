@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
-from src.core.dependencies import DBSessionDep, PaginationDep, SettingsDep
+from src.core.dependencies import DBSessionDep, IntIdPathDep, PaginationDep, SettingsDep
 from src.core.pagination.schemas import PaginatedResponse
 from src.core.security.authorization import StaffMemberDep
 from src.core.utils.enums import OrderBy
@@ -33,7 +33,7 @@ async def create_user(
 
 
 @router.get(
-    "/admin/users",
+    "/staff/users",
     response_model=PaginatedResponse[user_schemas.UserResponseBase],
     status_code=status.HTTP_200_OK,
 )
@@ -53,4 +53,21 @@ async def list_users(
         filters=filters,
         sort_by=sort_by,
         order=order,
+    )
+
+
+@router.get(
+    "/staff/users/{user_id}",
+    response_model=user_schemas.UserResponseDetailed,
+    status_code=status.HTTP_200_OK,
+)
+async def get_user(
+    db_session: DBSessionDep,
+    authenticated_user: StaffMemberDep,
+    user_id: IntIdPathDep,
+):
+    return await staff_user_service.get_user(
+        db_session,
+        actor=authenticated_user,
+        target_user_id=user_id,
     )

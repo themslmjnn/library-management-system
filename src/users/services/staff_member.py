@@ -147,3 +147,24 @@ async def list_users(
         limit=limit,
         has_more=calculate_has_more(skip, limit, total),
     )
+
+
+async def get_user(
+    db_session: AsyncSession, actor: CurrentUser, user_id: int
+) -> user_schemas.UserResponseDetailed:
+    if actor.role == UserRole.library_admin:
+        allowed_roles = frozenset(
+            {UserRole.receptionist, UserRole.member, UserRole.guest}
+        )
+    elif actor.role == UserRole.receptionist:
+        allowed_roles = frozenset({UserRole.member, UserRole.guest})
+
+    user = await UserRepository.get_by_id(
+        db_session,
+        user_id,
+        allowed_roles=allowed_roles,
+    )
+    if user is None:
+        raise user_exceptions.UserNotFoundError()
+
+    return user
