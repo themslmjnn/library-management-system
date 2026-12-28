@@ -166,7 +166,7 @@ async def deactivate_user(
             "user_deactivation_denied",
             actor_id=actor_id,
             target_user_id=target_user_id,
-            failure_reason="user_is_already_inactive",
+            denial_reason="user_is_already_inactive",
         )
 
         raise user_exceptions.UserAlreadyInactiveError()
@@ -179,6 +179,38 @@ async def deactivate_user(
 
     logger.info(
         "user_deactivated",
+        actor_id=actor_id,
+        target_user_id=target_user_id,
+    )
+
+
+async def reactivate_user(
+    db_session: AsyncSession, actor_id: int, target_user_id: int
+) -> None:
+    user = await UserRepository.get_by_id(
+        db_session,
+        user_id=target_user_id,
+        excluded_roles=frozenset({UserRole.system_admin}),
+    )
+    if user is None:
+        raise user_exceptions.UserNotFoundError()
+
+    if user.is_active:
+        logger.warning(
+            "user_activation_denied",
+            actor_id=actor_id,
+            target_user_id=target_user_id,
+            denial_reason="user_is_already_active",
+        )
+
+        raise user_exceptions.UserAlreadyActiveError()
+
+    user.is_active = True
+
+    await db_session.commit()
+
+    logger.info(
+        "user_activated",
         actor_id=actor_id,
         target_user_id=target_user_id,
     )
