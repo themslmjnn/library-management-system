@@ -66,3 +66,19 @@ async def get_user(
     user_id: IntIdPathDep,
 ):
     return await admin_user_service.get_user(db_session, user_id)
+
+
+@router.patch(
+    "/admin/users/{user_id}/account/deactivate",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def deactivate_user(
+    db_session: DBSessionDep,
+    authenticated_user: SystemAdminDep,
+    user_id: IntIdPathDep,
+):
+    await admin_user_service.deactivate_user(
+        db_session,
+        actor_id=authenticated_user.user_id,
+        target_user_id=user_id,
+    )
