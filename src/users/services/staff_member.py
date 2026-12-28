@@ -4,17 +4,25 @@ import structlog
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth.models.activation import UserActivation
-from core.config import Settings
-from core.email_delivery.templates.activate_account import build_activate_account_email
-from core.security.helpers import generate_token
-from core.utils.helpers import get_integrity_error_constraint_name
-from emails.models import Email
-from emails.utils.enums import EmailType
+from src.auth.models.activation import UserActivation
+from src.core.config import Settings
+from src.core.email_delivery.templates.activate_account import (
+    build_activate_account_email,
+)
+from src.core.pagination.schemas import PaginatedResponse
+from src.core.pagination.utils import calculate_has_more
+from src.core.security.authentication import CurrentUser
+from src.core.security.helpers import generate_token
+from src.core.utils.enums import OrderBy
+from src.core.utils.helpers import get_integrity_error_constraint_name
+from src.emails.models import Email
+from src.emails.utils.enums import EmailType
 from src.users import schemas as user_schemas
 from src.users.models.user import User
+from src.users.repository import UserRepository
 from src.users.utils import exceptions as user_exceptions
-from utils.enums import UserRole
+from src.users.utils.enums import UserSortField
+from src.utils.enums import UserRole
 
 logger = structlog.get_logger(__name__)
 
@@ -103,3 +111,39 @@ async def create_user(
     )
 
     return new_user
+
+
+async def list_users(
+    db_session: AsyncSession,
+    *,
+    actor: CurrentUser,
+    skip: int,
+    limit: int,
+    filters: user_schemas.UserFilters,
+    sort_by: UserSortField,
+    order: OrderBy,
+) -> PaginatedResponse[User]:
+    if actor.role == UserRole.library_admin:
+        allowed_roles = frozenset(
+            {UserRole.receptionist, UserRole.member, UserRole.guest}
+        )
+    elif actor.role == UserRole.receptionist:
+        allowed_roles = frozenset({UserRole.member, UserRole.guest})
+
+    users, total = await UserRepository.list_users(
+        db_session,
+        allowed_roles=allowed_roles,
+        skip=skip,
+        limit=limit,
+        filters=filters,
+        sort_by=sort_by,
+        order=order,
+    )
+
+    return PaginatedResponse(
+        items=users,
+        total=total,
+        skip=skip,
+        limit=limit,
+        has_more=calculate_has_more(skip, limit, total),
+    )
