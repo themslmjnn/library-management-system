@@ -2,6 +2,11 @@ import structlog
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.email_delivery.service import send_email_in_background
+from core.email_delivery.templates.admin_user_identity_override import (
+    send_admin_user_identity_override_email,
+)
+from emails.enums import EmailType
 from src.auth.repositories.session import SessionRepository
 from src.core.config import Settings
 from src.core.pagination.schemas import PaginatedResponse
@@ -13,7 +18,11 @@ from src.users import schemas as user_schemas
 from src.users.enums import UserRole, UserSortField
 from src.users.models import User
 from src.users.repository import UserRepository
-from src.users.services.shared import create_inactive_user, raise_for_unique_violation
+from src.users.services.shared import (
+    apply_updates,
+    create_inactive_user,
+    raise_for_unique_violation,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -90,7 +99,9 @@ async def get_user(
     db_session: AsyncSession, user_id: int
 ) -> user_schemas.UserResponseDetailed:
     user = await UserRepository.get_by_id(
-        db_session, user_id=user_id, excluded_roles=frozenset({UserRole.system_admin})
+        db_session,
+        user_id=user_id,
+        excluded_roles=frozenset({UserRole.system_admin}),
     )
     if user is None:
         raise user_exceptions.UserNotFoundError()
@@ -104,6 +115,7 @@ async def update_user_identity(
     actor_id: int,
     target_user_id: int,
     payload: user_schemas.UpdateUserIdentityAdmin,
+    settings: Settings,
 ) -> None:
     user = await UserRepository.get_by_id(
         db_session,
@@ -113,22 +125,11 @@ async def update_user_identity(
     if user is None:
         raise user_exceptions.UserNotFoundError()
 
-    if not payload.model_dump(exclude_unset=True):
-        return
-
     try:
-        is_new_value = False
-
-        for field, value in payload.model_dump(exclude_unset=True).items():
-            if getattr(user, field) != value:
-                setattr(user, field, value)
-
-                is_new_value = True
-
-        if not is_new_value:
+        if not await apply_updates(db_session, user, payload):
             return
 
-        await db_session.commit()
+        user_email = user.email
 
     except IntegrityError as exc:
         await db_session.rollback()
@@ -144,6 +145,11 @@ async def update_user_identity(
         )
 
         raise
+
+    send_email_in_background(
+        send_admin_user_identity_override_email(user_email, settings),
+        email_type=EmailType.ADMIN_IDENTITY_OVERRIDE,
+    )
 
     logger.info(
         "user_identity_updated",

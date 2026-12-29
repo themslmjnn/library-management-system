@@ -44,11 +44,6 @@ async def create_account(
         new_user_id = new_user.id
         new_user_email = new_user.email
 
-        send_email_in_background(
-            send_account_created_notification(new_user_email, settings),
-            email_type=EmailType.ACCOUNT_CREATED,
-        )
-
         await db_session.commit()
 
     except IntegrityError as exc:
@@ -65,6 +60,11 @@ async def create_account(
         raise_for_unique_violation(constraint_name)
 
         raise
+
+    send_email_in_background(
+        send_account_created_notification(new_user_email, settings),
+        email_type=EmailType.ACCOUNT_CREATED,
+    )
 
     logger.info("account_created", new_user_id=new_user_id)
 
