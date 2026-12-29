@@ -35,7 +35,7 @@ async def create_account(
             phone_number=payload.phone_number,
             password_hash=hash_password(payload.password),
             role=UserRole.member,
-            is_active=False,
+            is_active=True,
         )
 
         db_session.add(new_user)
