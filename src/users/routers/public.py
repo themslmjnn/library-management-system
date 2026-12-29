@@ -1,6 +1,6 @@
 from fastapi import APIRouter, status
 
-from src.core.dependencies import DBSessionDep
+from src.core.dependencies import DBSessionDep, SettingsDep
 from src.core.security.authentication import AuthenticatedUserDep
 from src.users import schemas as user_schemas
 from src.users.services import public as user_service
@@ -16,8 +16,9 @@ router = APIRouter(tags=["Users Module - Public Endpoints"])
 async def create_account(
     db_session: DBSessionDep,
     payload: user_schemas.CreateUserPublic,
+    settings: SettingsDep,
 ):
-    return await user_service.create_account(db_session, payload=payload)
+    return await user_service.create_account(db_session, payload, settings)
 
 
 @router.get(

@@ -16,6 +16,7 @@ from src.users import exceptions as user_exceptions
 from src.users import schemas as user_schemas
 from src.users.models import User
 from src.users.repository import UserRepository
+from src.users.services.shared import raise_for_unique_violation
 from src.utils.enums import UserRole
 
 logger = structlog.get_logger(__name__)
@@ -45,7 +46,7 @@ async def create_account(
 
         send_email_in_background(
             send_account_created_notification(new_user_email, settings),
-            email_type=EmailType.ACCOUNT_ACTIVATION,
+            email_type=EmailType.ACCOUNT_CREATED,
         )
 
         await db_session.commit()
@@ -61,9 +62,7 @@ async def create_account(
             constraint_name=constraint_name,
         )
 
-        user_exceptions.handle_username_integrity_error(constraint_name)
-        user_exceptions.handle_phone_number_integrity_error(constraint_name)
-        user_exceptions.handle_email_integrity_error(constraint_name)
+        raise_for_unique_violation(constraint_name)
 
         raise
 
