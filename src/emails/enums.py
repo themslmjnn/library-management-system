@@ -16,3 +16,7 @@ class EmailSortField(StrEnum):
 class EmailType(StrEnum):
     ACCOUNT_ACTIVATION = "account_activation"
     ACCOUNT_CREATED = "account_created"
+    ADMIN_IDENTITY_OVERRIDE = "admin_identity_override"
+    ADMIN_CREDENTIALS_OVERRIDE = "admin_credentials_override"
+    ADMIN_ACCOUNT_DEACTIVATED = "admin_account_deactivated"
+    ADMIN_ACCOUNT_REACTIVATED = "admin_account_reactivated"
