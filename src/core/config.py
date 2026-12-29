@@ -1,6 +1,5 @@
 from functools import lru_cache
 from typing import Annotated, Literal
-from urllib.parse import quote
 
 from pydantic import Field, SecretStr, StringConstraints
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -30,22 +29,16 @@ class Settings(BaseSettings):
     DB_PASSWORD: SecretStr
     DB_NAME: NonEmptyStr
 
-    # REDIS
-    REDIS_HOST: NonEmptyStr
-    REDIS_PORT: int = Field(ge=1, le=65535)
-    REDIS_PASSWORD: SecretStr | None = None
-    REDIS_DB: int = Field(ge=0)
+    DB_POOL_TIMEOUT: int = Field(ge=1, le=30, default=5)
 
     # JWT
     JWT_ALGORITHM: Literal["HS256"] = "HS256"
     JWT_SECRET_KEY: SecretStr = Field(min_length=32)
     ACCESS_TOKEN_EXPIRES_MINUTES: int = Field(ge=15, le=60, default=30)
-    REFRESH_TOKEN_EXPIRES_DAYS: int = Field(ge=7, le=30, default=7)
 
     # TOKENS
     ACTIVATION_TOKEN_EXPIRES_HOURS: int = Field(ge=2, le=72, default=48)
-    EMAIL_CHANGE_TOKEN_EXPIRES_MINUTES: int = Field(ge=15, le=60, default=30)
-    RESET_PASSWORD_TOKEN_EXPIRES_MINUTES: int = Field(ge=15, le=60, default=30)
+    PASSWORD_RESET_TOKEN_EXPIRES_MINUTES: int = Field(ge=15, le=60, default=30)
 
     # EMAIL WORKER
     EMAIL_WORKER_INTERVAL: int = Field(ge=1, default=60)
@@ -71,15 +64,6 @@ class Settings(BaseSettings):
             port=self.DB_PORT,
             database=self.DB_NAME,
         ).render_as_string(hide_password=False)
-
-    @property
-    def REDIS_URL(self) -> str:
-        if self.REDIS_PASSWORD:
-            password = quote(self.REDIS_PASSWORD, safe="")
-
-            return f"redis://:{password}@{self.REDIS_HOST}:{self.REDIS_PORT}/{self.REDIS_DB}"
-
-        return f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}/{self.REDIS_DB}"
 
 
 @lru_cache
