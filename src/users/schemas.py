@@ -3,8 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from src.users.enums import UserRole
 from src.utils import validators as field_validators
-from src.utils.enums import UserRole
 
 
 class CreateUserBase(BaseModel):

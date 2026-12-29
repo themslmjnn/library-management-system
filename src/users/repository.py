@@ -4,9 +4,10 @@ from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.pagination.utils import paginate
-from users.user import User
+from src.core.utils.enums import OrderBy
+from src.users.enums import UserRole, UserSortField
+from src.users.models import User
 from src.users.schemas import UserFilters
-from src.utils.enums import OrderBy, UserRole, UserSortField
 
 
 class UserRepository:

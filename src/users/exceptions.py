@@ -41,7 +41,7 @@ class UserAlreadyActiveError(AppException):
     error_code = "USER_ALREADY_ACTIVE"
 
 
-# EXCEPTION HANDLERS
+# HANDLERS
 def handle_username_integrity_error(constraint_name: str | None) -> None:
     if constraint_name == "users_username_key":
         raise UsernameAlreadyTakenError()

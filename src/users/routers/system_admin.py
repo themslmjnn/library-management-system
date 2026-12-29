@@ -7,8 +7,8 @@ from src.core.pagination.schemas import PaginatedResponse
 from src.core.security.authorization import SystemAdminDep
 from src.core.utils.enums import OrderBy
 from src.users import schemas as user_schemas
+from src.users.enums import UserSortField
 from src.users.services import system_admin as admin_user_service
-from src.users.utils.enums import UserSortField
 
 router = APIRouter(tags=["Users Module - System Admin"])
 

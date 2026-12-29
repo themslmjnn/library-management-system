@@ -2,21 +2,21 @@ import structlog
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth.repositories.session import SessionRepository
-from core.email_delivery.service import send_email_in_background
-from core.email_delivery.templates.account_created import (
+from src.auth import exceptions as auth_exceptions
+from src.auth.repositories.session import SessionRepository
+from src.core.config import Settings
+from src.core.email_delivery.service import send_email_in_background
+from src.core.email_delivery.templates.account_created import (
     send_account_created_notification,
 )
-from emails.utils.enums import EmailType
-from src.auth import exceptions as auth_exceptions
-from src.core.config import Settings
 from src.core.security.helpers import hash_password, verify_password
 from src.core.utils.helpers import get_integrity_error_constraint_name
+from src.emails.utils.enums import EmailType
+from src.users import exceptions as user_exceptions
 from src.users import schemas as user_schemas
 from src.users.models import User
-from src.users.utils import exceptions as user_exceptions
-from users.repository import UserRepository
-from utils.enums import UserRole
+from src.users.repository import UserRepository
+from src.utils.enums import UserRole
 
 logger = structlog.get_logger(__name__)
 
