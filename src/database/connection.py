@@ -1,22 +1,28 @@
 from datetime import datetime
 
 from sqlalchemy import DateTime, func
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from src.core.config import settings
+from src.core.config import Settings
 
-engine = create_async_engine(
-    url=settings.DATABASE_URL,
-    pool_pre_ping=True,
-    pool_timeout=30,
-)
 
-async_session_factory = async_sessionmaker(
-    bind=engine,
-    class_=AsyncSession,
-    expire_on_commit=False,
-)
+def build_db_engine(settings: Settings) -> AsyncEngine:
+    return create_async_engine(
+        url=settings.DATABASE_URL,
+        pool_pre_ping=True,
+        pool_timeout=settings.DB_POOL_TIMEOUT,
+        hide_parameters=True,
+    )
+
+
+def build_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
+    return async_sessionmaker(bind=engine, expire_on_commit=False, autoflush=False)
 
 
 class Base(DeclarativeBase):
@@ -27,9 +33,3 @@ class Base(DeclarativeBase):
         server_default=func.now(),
         nullable=False,
     )
-
-
-async def dispose_engine() -> None:
-    """Dispose the engine connection pool. Called during lifespan shutdown."""
-
-    await engine.dispose()
