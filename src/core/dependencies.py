@@ -1,18 +1,21 @@
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncIterator
 from typing import Annotated
 
-from fastapi import Depends, Path, Query
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import Depends, Path, Query, Request
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.core.config import Settings, get_settings
 from src.core.pagination.schemas import PaginationParams
-from src.database.connection import async_session_factory
 from src.utils.enums import BookCategory, BookSortField, OrderBy
 
 
 # DATABASE
-async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
-    async with async_session_factory() as db_session:
+async def get_db_session(request: Request) -> AsyncIterator[AsyncSession]:
+    session_factory: async_sessionmaker[AsyncSession] = (
+        request.app.state.session_factory
+    )
+
+    async with session_factory() as db_session:
         yield db_session
 
 

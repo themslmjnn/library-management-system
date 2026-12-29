@@ -1,6 +1,6 @@
 from fastapi import status
 
-from utils.exceptions import AppException
+from src.core.exceptions.exceptions import AppException
 
 
 # HTTP404

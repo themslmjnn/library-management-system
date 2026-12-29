@@ -1,7 +1,7 @@
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth.models.session import UserSession
+from src.auth.models.session import UserSession
 
 
 class SessionRepository:

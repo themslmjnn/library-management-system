@@ -2,11 +2,13 @@ import logging
 
 import structlog
 
-from src.core.config import settings
+from src.core.config import get_settings
 
 
 def setup_logging() -> None:
-    log_level = logging.DEBUG if settings.ENVIRONMENT == "development" else logging.INFO
+    log_level = (
+        logging.DEBUG if get_settings().ENVIRONMENT == "development" else logging.INFO
+    )
 
     shared_processors = [
         structlog.stdlib.add_log_level,
@@ -29,7 +31,7 @@ def setup_logging() -> None:
     formatter = structlog.stdlib.ProcessorFormatter(
         processor=(
             structlog.dev.ConsoleRenderer()
-            if settings.ENVIRONMENT == "development"
+            if get_settings().ENVIRONMENT == "development"
             else structlog.processors.JSONRenderer()
         ),
         foreign_pre_chain=shared_processors,

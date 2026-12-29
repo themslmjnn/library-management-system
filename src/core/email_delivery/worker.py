@@ -3,10 +3,10 @@ import asyncio
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from emails.enums import EmailStatus
 from src.core.config import Settings
 from src.core.email_delivery.service import send_email
 from src.emails import helpers as email_helpers
+from src.emails.enums import EmailStatus
 from src.emails.models import Email
 from src.emails.repository import EmailRepository
 
