@@ -36,3 +36,10 @@ class AccountInactiveError(AppException):
     status_code = status.HTTP_401_UNAUTHORIZED
     detail = "Account is inactive"
     error_code = "ACCOUNT_INACTIVE"
+
+
+# HTTP403
+class AccessDeniedError(AppException):
+    status_code = status.HTTP_403_FORBIDDEN
+    detail = "Access denied"
+    error_code = "ACCESS_DENIED"

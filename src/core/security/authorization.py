@@ -2,9 +2,9 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from core.security.authentication import AuthenticatedUserDep, CurrentUser
-from src.utils.enums import UserRole
-from utils.exceptions import AccessDeniedError
+from src.core.exceptions.exceptions import AccessDeniedError
+from src.core.security.authentication import AuthenticatedUserDep, CurrentUser
+from src.users.enums import UserRole
 
 
 def require_roles(*roles: UserRole):

@@ -1,7 +1,7 @@
 import html
 
-from core.email_delivery.service import send_email
 from src.core.config import Settings
+from src.core.email_delivery.service import send_email
 
 
 async def send_account_created_notification(

@@ -7,7 +7,7 @@ from fastapi.security import OAuth2PasswordBearer
 from src.auth.repositories.session import SessionRepository
 from src.core.dependencies import DBSessionDep
 from src.core.security.helpers import decode_access_token
-from src.users.repositories.user import UserRepository
+from src.users.repository import UserRepository
 from src.utils.enums import UserRole
 from src.utils.exceptions import AccountInactiveError, InvalidAccessTokenError
 

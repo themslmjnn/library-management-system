@@ -11,7 +11,7 @@ from src.core.exceptions.exceptions import (
     ExpiredAccessTokenError,
     InvalidAccessTokenError,
 )
-from src.utils.enums import UserRole
+from src.users.enums import UserRole
 
 bcrypt_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
