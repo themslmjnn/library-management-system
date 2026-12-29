@@ -67,3 +67,22 @@ def validate_date_of_birth(birth_date: date) -> date:
         )
 
     return birth_date
+
+
+_PHONE_FORMAT_PATTERN = re.compile(r"\+[1-9][0-9]*(?: [0-9]+)*")
+
+
+def validate_phone_number(phone_number: str) -> str:
+    phone_number = phone_number.strip()
+    digits = phone_number[1:].replace(" ", "")
+
+    if not _PHONE_FORMAT_PATTERN.fullmatch(phone_number) or not (
+        8 <= len(digits) <= 15
+    ):
+        raise PydanticCustomError(
+            "invalid_phone_number",
+            "Phone number must start with '+' followed by 8-15 "
+            "digits. Single spaces are allowed between digits",
+        )
+
+    return "+" + digits
