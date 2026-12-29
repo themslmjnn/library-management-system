@@ -9,11 +9,11 @@ from src.users.enums import UserRole
 
 class CreateUserBase(BaseModel):
     username: str = Field(min_length=6, max_length=20)
-    first_name: str = Field(min_length=3, max_length=30)
-    last_name: str = Field(min_length=3, max_length=30)
+    first_name: str = Field(min_length=2, max_length=30)
+    last_name: str = Field(min_length=2, max_length=30)
     date_of_birth: date | None
-    email: EmailStr
-    phone_number: str
+    email: EmailStr = Field(min_length=7, max_length=100)
+    phone_number: str = Field(min_length=7, max_length=20)
 
     @field_validator("username")
     @classmethod
@@ -121,7 +121,7 @@ class UpdateUserIdentityAdmin(BaseModel):
 
 class UpdateUserCredentialsAdmin(BaseModel):
     username: str | None = Field(min_length=6, max_length=20, default=None)
-    email: EmailStr | None = None
+    email: EmailStr | None = Field(min_length=7, max_length=100, default=None)
     phone_number: str | None = Field(min_length=7, max_length=20, default=None)
 
     @field_validator("username")
