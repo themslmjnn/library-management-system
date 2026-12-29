@@ -34,9 +34,7 @@ class UserRepository:
                 User.phone_number.icontains(filters.phone_number, autoescape=True)
             )
         if filters.role:
-            base_query = base_query.where(
-                User.role.icontains(filters.role, autoescape=True)
-            )
+            base_query = base_query.where(User.role == filters.role)
         if filters.is_active:
             base_query = base_query.where(User.is_active == filters.is_active)
 
@@ -70,7 +68,7 @@ class UserRepository:
         sort_by: UserSortField = UserSortField.created_at,
         order: OrderBy = OrderBy.desc,
     ) -> tuple[Sequence[User], int]:
-        stmt = select(User).where(User.role != UserRole.SYSTEM_ADMIN)
+        stmt = select(User).where(User.role != UserRole.system_admin)
 
         if excluded_roles is not None:
             stmt = stmt.where(User.role.not_in(excluded_roles))
@@ -83,8 +81,19 @@ class UserRepository:
         return await paginate(db_session, stmt, skip, limit)
 
     @staticmethod
-    async def get_by_id(db_session: AsyncSession, user_id: int) -> User | None:
+    async def get_by_id(
+        db_session: AsyncSession,
+        *,
+        user_id: int,
+        excluded_roles: frozenset[UserRole] | None = None,
+        allowed_roles: frozenset[UserRole] | None = None,
+    ) -> User | None:
         stmt = select(User).where(User.id == user_id)
+
+        if excluded_roles is not None:
+            stmt = stmt.where(User.role.not_in(excluded_roles))
+        if allowed_roles is not None:
+            stmt = stmt.where(User.role.in_(allowed_roles))
 
         result = await db_session.execute(stmt)
 

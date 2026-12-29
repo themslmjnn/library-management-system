@@ -90,7 +90,7 @@ async def get_user(
     db_session: AsyncSession, user_id: int
 ) -> user_schemas.UserResponseDetailed:
     user = await UserRepository.get_by_id(
-        db_session, user_id, excluded_roles=frozenset({UserRole.system_admin})
+        db_session, user_id=user_id, excluded_roles=frozenset({UserRole.system_admin})
     )
     if user is None:
         raise user_exceptions.UserNotFoundError()
