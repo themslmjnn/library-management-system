@@ -5,10 +5,10 @@ from sqlalchemy import DateTime, Enum, ForeignKey, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.database.connection import Base
-from src.emails.utils.enums import EmailStatus, EmailType
+from src.emails.enums import EmailStatus, EmailType
 
 if TYPE_CHECKING:
-    from src.users.models.user import User
+    from src.users.user import User
 
 
 class Email(Base):
