@@ -1,95 +1,43 @@
-from datetime import UTC, datetime, timedelta
-
 import structlog
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.models.activation import UserActivation
 from src.auth.repositories.session import SessionRepository
 from src.core.config import Settings
-from src.core.email_delivery.templates.activate_account import (
-    build_activate_account_email,
-)
 from src.core.pagination.schemas import PaginatedResponse
 from src.core.pagination.utils import calculate_has_more
 from src.core.security.authentication import CurrentUser
-from src.core.security.helpers import generate_token
 from src.core.utils.enums import OrderBy
 from src.core.utils.helpers import get_integrity_error_constraint_name
-from src.emails.enums import EmailType
-from src.emails.models import Email
 from src.users import exceptions as user_exceptions
 from src.users import schemas as user_schemas
-from src.users.enums import UserSortField
+from src.users.enums import UserRole, UserSortField
 from src.users.models import User
 from src.users.repository import UserRepository
-from src.utils.enums import UserRole
+from src.users.services.shared import create_inactive_user, raise_for_unique_violation
 
 logger = structlog.get_logger(__name__)
 
 
 async def create_user(
     db_session: AsyncSession,
+    *,
     actor_id: int,
     payload: user_schemas.CreateUserBase,
     settings: Settings,
 ) -> User:
     try:
-        new_user = User(
-            username=payload.username,
-            first_name=payload.first_name,
-            last_name=payload.last_name,
-            date_of_birth=payload.date_of_birth,
-            email=payload.email,
-            phone_number=payload.phone_number,
+        new_user = await create_inactive_user(
+            db_session,
+            actor_id=actor_id,
+            payload=payload,
             role=UserRole.guest,
-            is_active=False,
-            created_by=actor_id,
-        )
-
-        db_session.add(new_user)
-        await db_session.flush()
-
-        new_user_id = new_user.id
-        new_user_email = new_user.email
-
-        raw_activation_token, hashed_activation_token = generate_token()
-        activation_token_expires_at = datetime.now(UTC) + timedelta(
-            hours=settings.ACTIVATION_TOKEN_EXPIRES_HOURS
-        )
-
-        db_session.add(
-            UserActivation(
-                user_id=new_user_id,
-                activation_token_hash=hashed_activation_token,
-                activation_token_expires_at=activation_token_expires_at,
-            )
-        )
-
-        subject, html_body = build_activate_account_email(
-            new_user_email, raw_activation_token, settings
-        )
-
-        db_session.add(
-            Email(
-                recipient_email=new_user_email,
-                subject=subject,
-                html_body=html_body,
-                email_type=EmailType.ACCOUNT_ACTIVATION,
-                triggered_by=actor_id,
-            )
-        )
-
-        await db_session.commit()
-
-        logger.info(
-            "user_created",
-            new_user_id=new_user.id,
-            role=UserRole.guest,
-            created_by=actor_id,
+            settings=settings,
         )
 
     except IntegrityError as exc:
+        await db_session.rollback()
+
         constraint_name = get_integrity_error_constraint_name(exc)
 
         logger.warning(
@@ -99,16 +47,14 @@ async def create_user(
             constraint_name=constraint_name,
         )
 
-        user_exceptions.handle_username_integrity_error(constraint_name)
-        user_exceptions.handle_phone_number_integrity_error(constraint_name)
-        user_exceptions.handle_email_integrity_error(constraint_name)
+        raise_for_unique_violation(constraint_name)
 
         raise
 
     logger.info(
         "user_created",
         actor_id=actor_id,
-        new_user_id=new_user_id,
+        new_user_id=new_user.id,
     )
 
     return new_user
