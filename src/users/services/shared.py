@@ -8,8 +8,8 @@ from src.core.email_delivery.templates.activate_account import (
     build_activate_account_email,
 )
 from src.core.security.helpers import generate_token
+from src.emails.enums import EmailType
 from src.emails.models import Email
-from src.emails.utils.enums import EmailType
 from src.users import exceptions as user_exceptions
 from src.users import schemas as user_schemas
 from src.users.enums import UserRole

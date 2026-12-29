@@ -16,8 +16,8 @@ from src.core.security.authentication import CurrentUser
 from src.core.security.helpers import generate_token
 from src.core.utils.enums import OrderBy
 from src.core.utils.helpers import get_integrity_error_constraint_name
+from src.emails.enums import EmailType
 from src.emails.models import Email
-from src.emails.utils.enums import EmailType
 from src.users import exceptions as user_exceptions
 from src.users import schemas as user_schemas
 from src.users.enums import UserSortField
