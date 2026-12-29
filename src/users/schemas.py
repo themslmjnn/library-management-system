@@ -167,6 +167,16 @@ class UpdateUserCredentialsAdmin(BaseModel):
 
         return field_validators.validate_phone_number(phone_number)
 
+    @model_validator(mode="after")
+    def _validate_non_nullable_fields(self):
+        non_nullable_fields = {"username", "email", "phone_number"}
+
+        for field in non_nullable_fields:
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+
+        return self
+
 
 class UpdateMyPassword(BaseModel):
     current_password: str
