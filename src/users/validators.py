@@ -29,7 +29,7 @@ def validate_name(name: str, field_name: str) -> str:
             f"{field_name} can only contain English letters",
         )
 
-    return name
+    return name.capitalize()
 
 
 def validate_first_name(first_name: str) -> str:

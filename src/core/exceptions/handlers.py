@@ -27,7 +27,6 @@ async def app_exception_handler(request: Request, exc: AppException) -> JSONResp
             "error_code": exc.error_code,
             "detail": exc.detail,
         },
-        headers=exc.headers,
     )
 
 

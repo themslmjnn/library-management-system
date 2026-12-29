@@ -8,10 +8,12 @@ from src.users.enums import UserRole
 
 
 class CreateUserBase(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     username: str = Field(min_length=6, max_length=20)
     first_name: str = Field(min_length=2, max_length=30)
     last_name: str = Field(min_length=2, max_length=30)
-    date_of_birth: date | None
+    date_of_birth: date | None = None
     email: EmailStr = Field(min_length=7, max_length=100)
     phone_number: str = Field(min_length=7, max_length=20)
 
