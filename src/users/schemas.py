@@ -1,7 +1,14 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 from src.users import validators as field_validators
 from src.users.enums import UserRole
@@ -119,6 +126,16 @@ class UpdateUserIdentityAdmin(BaseModel):
             return None
 
         return field_validators.validate_date_of_birth(date_of_birth)
+
+    @model_validator(mode="after")
+    def _validate_non_nullable_fields(self):
+        non_nullable_fields = {"first_name", "last_name"}
+
+        for field in non_nullable_fields:
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+
+        return self
 
 
 class UpdateUserCredentialsAdmin(BaseModel):
