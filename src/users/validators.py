@@ -1,4 +1,5 @@
 import re
+from datetime import date
 
 from pydantic_core import PydanticCustomError
 
@@ -36,3 +37,33 @@ def validate_first_name(first_name: str) -> str:
 
 def validate_last_name(last_name: str) -> str:
     return validate_name(last_name, "Last name")
+
+
+def validate_date_of_birth(birth_date: date) -> date:
+    today = date.today()
+
+    if birth_date >= today:
+        raise PydanticCustomError(
+            "date_of_birth_not_in_past",
+            "Date of birth must be in the past",
+        )
+
+    age = (
+        today.year
+        - birth_date.year
+        - ((today.month, today.day) < (birth_date.month, birth_date.day))
+    )
+
+    if age < 12:
+        raise PydanticCustomError(
+            "date_of_birth_too_young",
+            "User must be at least 12 years old",
+        )
+
+    if age >= 90:
+        raise PydanticCustomError(
+            "date_of_birth_too_old",
+            "User must be under 90 years old",
+        )
+
+    return birth_date
