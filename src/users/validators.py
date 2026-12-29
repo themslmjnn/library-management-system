@@ -1,4 +1,5 @@
 import re
+import string
 from datetime import date
 
 from pydantic_core import PydanticCustomError
@@ -86,3 +87,48 @@ def validate_phone_number(phone_number: str) -> str:
         )
 
     return "+" + digits
+
+
+_ASCII_ALPHANUMERIC = frozenset(string.ascii_letters + string.digits)
+
+
+def validate_password(password: str) -> str:
+    if len(password) < 8:
+        raise PydanticCustomError(
+            "invalid_password_length",
+            "Password must be at least 8 characters",
+        )
+
+    if len(password.encode()) > 72:
+        raise PydanticCustomError(
+            "invalid_password_length",
+            f"Password must be at most {72} bytes. "
+            "Non-English characters take more than one byte",
+        )
+
+    if not any(char in string.ascii_uppercase for char in password):
+        raise PydanticCustomError(
+            "password_no_uppercase",
+            "Password must contain at least one uppercase English letter",
+        )
+
+    if not any(char in string.ascii_lowercase for char in password):
+        raise PydanticCustomError(
+            "password_no_lowercase",
+            "Password must contain at least one lowercase English letter",
+        )
+
+    if not any(char in string.digits for char in password):
+        raise PydanticCustomError(
+            "password_no_digit",
+            "Password must contain at least one digit (0-9)",
+        )
+
+    if not any(char not in _ASCII_ALPHANUMERIC for char in password):
+        raise PydanticCustomError(
+            "password_no_special_character",
+            "Password must contain at least one special character "
+            "(any character that is not an English letter or a digit)",
+        )
+
+    return password
