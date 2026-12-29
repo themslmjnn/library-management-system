@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models.activation import UserActivation
@@ -75,3 +76,22 @@ async def create_inactive_user(
     await db_session.commit()
 
     return new_user
+
+
+async def apply_updates(
+    db_session: AsyncSession, user: User, payload: BaseModel
+) -> bool:
+    changes = {
+        field: value
+        for field, value in payload.model_dump(exclude_unset=True).items()
+        if getattr(user, field) != value
+    }
+    if not changes:
+        return False
+
+    for field, value in changes.items():
+        setattr(user, field, value)
+
+    await db_session.commit()
+
+    return True
