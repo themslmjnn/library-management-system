@@ -15,3 +15,4 @@ class EmailSortField(StrEnum):
 
 class EmailType(StrEnum):
     ACCOUNT_ACTIVATION = "account_activation"
+    ACCOUNT_CREATED = "account_created"
