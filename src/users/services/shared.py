@@ -1,9 +1,11 @@
 from datetime import UTC, datetime, timedelta
 
+import structlog
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models.activation import UserActivation
+from src.auth.repositories.session import SessionRepository
 from src.core.config import Settings
 from src.core.email_delivery.templates.activate_account import (
     build_activate_account_email,
@@ -16,11 +18,7 @@ from src.users import schemas as user_schemas
 from src.users.enums import UserRole
 from src.users.models import User
 
-
-def raise_for_unique_violation(constraint_name: str | None) -> None:
-    user_exceptions.handle_username_integrity_error(constraint_name)
-    user_exceptions.handle_phone_number_integrity_error(constraint_name)
-    user_exceptions.handle_email_integrity_error(constraint_name)
+logger = structlog.get_logger(__name__)
 
 
 async def create_inactive_user(
@@ -91,3 +89,29 @@ def apply_updates(user: User, payload: BaseModel) -> bool:
         setattr(user, field, value)
 
     return True
+
+
+async def deactivate(db_session: AsyncSession, *, actor_id: int, user: User) -> None:
+    target_user_id = user.id
+
+    if not user.is_active:
+        logger.warning(
+            "user_deactivation_denied",
+            actor_id=actor_id,
+            target_user_id=target_user_id,
+            denial_reason="user_is_already_inactive",
+        )
+
+        raise user_exceptions.UserAlreadyInactiveError()
+
+    user.is_active = False
+
+    await SessionRepository.increment_access_token_version(db_session, target_user_id)
+
+    await db_session.commit()
+
+    logger.info(
+        "user_deactivated",
+        actor_id=actor_id,
+        target_user_id=target_user_id,
+    )
