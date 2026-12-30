@@ -6,7 +6,7 @@ Create Date: 2026-04-20 17:56:24.510605
 
 """
 
-from typing import Sequence
+from collections.abc import Sequence
 
 import sqlalchemy as sa
 

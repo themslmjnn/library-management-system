@@ -6,7 +6,7 @@ Create Date: 2026-05-11 14:22:32.337377
 
 """
 
-from typing import Sequence
+from collections.abc import Sequence
 
 from alembic import op
 
