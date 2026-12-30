@@ -12,7 +12,7 @@ from src.core.utils.helpers import get_integrity_error_constraint_name
 from src.users import exceptions as user_exceptions
 from src.users import schemas as user_schemas
 from src.users.enums import UserRole, UserSortField
-from src.users.helpers import raise_for_unique_violation
+from src.users.helpers import get_manageable_roles, raise_for_unique_violation
 from src.users.models import User
 from src.users.repository import UserRepository
 from src.users.services.shared import create_inactive_user
@@ -71,12 +71,7 @@ async def list_users(
     sort_by: UserSortField,
     order: OrderBy,
 ) -> PaginatedResponse[User]:
-    if actor.role == UserRole.library_admin:
-        allowed_roles = frozenset(
-            {UserRole.receptionist, UserRole.member, UserRole.guest}
-        )
-    elif actor.role == UserRole.receptionist:
-        allowed_roles = frozenset({UserRole.member, UserRole.guest})
+    allowed_roles = get_manageable_roles(actor.role)
 
     users, total = await UserRepository.list_users(
         db_session,
