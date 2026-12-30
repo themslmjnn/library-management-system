@@ -93,18 +93,13 @@ async def list_users(
 
 
 async def get_user(
-    db_session: AsyncSession, actor: CurrentUser, user_id: int
+    db_session: AsyncSession, *, actor: CurrentUser, target_user_id: int
 ) -> user_schemas.UserResponseDetailed:
-    if actor.role == UserRole.library_admin:
-        allowed_roles = frozenset(
-            {UserRole.receptionist, UserRole.member, UserRole.guest}
-        )
-    elif actor.role == UserRole.receptionist:
-        allowed_roles = frozenset({UserRole.member, UserRole.guest})
+    allowed_roles = get_manageable_roles(actor.role)
 
     user = await UserRepository.get_by_id(
         db_session,
-        user_id,
+        user_id=target_user_id,
         allowed_roles=allowed_roles,
     )
     if user is None:
