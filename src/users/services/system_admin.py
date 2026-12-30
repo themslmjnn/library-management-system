@@ -2,7 +2,6 @@ import structlog
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.repositories.session import SessionRepository
 from src.core.config import Settings
 from src.core.email_delivery.service import send_email_in_background
 from src.core.email_delivery.templates.admin_user_credentials_override import (
@@ -20,12 +19,13 @@ from src.emails.models import Email
 from src.users import exceptions as user_exceptions
 from src.users import schemas as user_schemas
 from src.users.enums import UserRole, UserSortField
+from src.users.helpers import raise_for_unique_violation
 from src.users.models import User
 from src.users.repository import UserRepository
 from src.users.services.shared import (
     apply_updates,
     create_inactive_user,
-    raise_for_unique_violation,
+    deactivate,
 )
 
 logger = structlog.get_logger(__name__)
@@ -240,10 +240,7 @@ async def update_user_credentials(
 
 
 async def deactivate_user(
-    db_session: AsyncSession,
-    *,
-    actor_id: int,
-    target_user_id: int,
+    db_session: AsyncSession, *, actor_id: int, target_user_id: int
 ) -> None:
     user = await UserRepository.get_by_id(
         db_session,
@@ -253,27 +250,7 @@ async def deactivate_user(
     if user is None:
         raise user_exceptions.UserNotFoundError()
 
-    if not user.is_active:
-        logger.warning(
-            "user_deactivation_denied",
-            actor_id=actor_id,
-            target_user_id=target_user_id,
-            denial_reason="user_is_already_inactive",
-        )
-
-        raise user_exceptions.UserAlreadyInactiveError()
-
-    user.is_active = False
-
-    await SessionRepository.increment_access_token_version(db_session, target_user_id)
-
-    await db_session.commit()
-
-    logger.info(
-        "user_deactivated",
-        actor_id=actor_id,
-        target_user_id=target_user_id,
-    )
+    await deactivate(db_session, actor_id=actor_id, user=user)
 
 
 async def reactivate_user(

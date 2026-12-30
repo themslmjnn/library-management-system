@@ -12,9 +12,10 @@ from src.core.utils.helpers import get_integrity_error_constraint_name
 from src.users import exceptions as user_exceptions
 from src.users import schemas as user_schemas
 from src.users.enums import UserRole, UserSortField
+from src.users.helpers import raise_for_unique_violation
 from src.users.models import User
 from src.users.repository import UserRepository
-from src.users.services.shared import create_inactive_user, raise_for_unique_violation
+from src.users.services.shared import create_inactive_user
 
 logger = structlog.get_logger(__name__)
 
