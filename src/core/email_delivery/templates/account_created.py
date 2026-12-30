@@ -4,9 +4,7 @@ from src.core.config import Settings
 from src.core.email_delivery.service import send_email
 
 
-async def send_account_created_notification(
-    email: str, settings: Settings
-) -> tuple[str, str]:
+async def send_account_created_notification(email: str, settings: Settings) -> None:
     login_link = f"{settings.APP_URL}/login"
 
     subject = "Your Avesto Library account has been created"
