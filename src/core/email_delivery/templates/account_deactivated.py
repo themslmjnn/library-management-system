@@ -1,7 +1,7 @@
 from src.core.email_delivery.service import send_email
 
 
-async def send_account_deactivated_email(email: str) -> None:
+async def send_account_deactivated_email(to_email: str) -> None:
     subject = "Your Avesto Library account has been deactivated"
 
     html_body = """
@@ -174,6 +174,6 @@ async def send_account_deactivated_email(email: str) -> None:
 
     await send_email(
         subject,
-        email,
+        to_email,
         html_body,
     )

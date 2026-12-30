@@ -5,7 +5,7 @@ from src.core.email_delivery.service import send_email
 
 
 async def send_admin_user_identity_override_email(
-    email: str, settings: Settings
+    to_email: str, settings: Settings
 ) -> tuple[str, str]:
     login_link = f"{settings.APP_URL}/login"
 
@@ -170,6 +170,6 @@ async def send_admin_user_identity_override_email(
 
     await send_email(
         subject,
-        email,
+        to_email,
         html_body,
     )

@@ -4,7 +4,7 @@ from src.core.config import Settings
 from src.core.email_delivery.service import send_email
 
 
-async def send_account_reactivated_email(email: str, settings: Settings) -> None:
+async def send_account_reactivated_email(to_email: str, settings: Settings) -> None:
     subject = "Your Avesto Library account has been reactivated"
 
     login_link = f"{settings.APP_URL}/login"
@@ -104,6 +104,6 @@ async def send_account_reactivated_email(email: str, settings: Settings) -> None
 
     await send_email(
         subject,
-        email,
+        to_email,
         html_body,
     )
