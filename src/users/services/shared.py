@@ -115,3 +115,27 @@ async def deactivate(db_session: AsyncSession, *, actor_id: int, user: User) -> 
         actor_id=actor_id,
         target_user_id=target_user_id,
     )
+
+
+async def reactivate(db_session: AsyncSession, *, actor_id: int, user: User) -> None:
+    target_user_id = user.id
+
+    if user.is_active:
+        logger.warning(
+            "user_reactivation_denied",
+            actor_id=actor_id,
+            target_user_id=target_user_id,
+            denial_reason="user_is_already_active",
+        )
+
+        raise user_exceptions.UserAlreadyActiveError()
+
+    user.is_active = True
+
+    await db_session.commit()
+
+    logger.info(
+        "user_reactivated",
+        actor_id=actor_id,
+        target_user_id=target_user_id,
+    )
