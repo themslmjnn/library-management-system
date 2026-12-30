@@ -4,6 +4,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.config import Settings
 from src.core.email_delivery.service import send_email_in_background
+from src.core.email_delivery.templates.account_deactivated import (
+    send_account_deactivated_email,
+)
+from src.core.email_delivery.templates.account_reactivated import (
+    send_account_reactivated_email,
+)
 from src.core.email_delivery.templates.admin_user_credentials_override import (
     build_admin_credentials_override_email,
 )
@@ -26,6 +32,7 @@ from src.users.services.shared import (
     apply_updates,
     create_inactive_user,
     deactivate,
+    reactivate,
 )
 
 logger = structlog.get_logger(__name__)
@@ -252,6 +259,11 @@ async def deactivate_user(
 
     await deactivate(db_session, actor_id=actor_id, user=user)
 
+    send_email_in_background(
+        send_account_deactivated_email(to_email=user.email),
+        email_type=EmailType.ACCOUNT_DEACTIVATED,
+    )
+
 
 async def reactivate_user(
     db_session: AsyncSession, actor_id: int, target_user_id: int
@@ -264,22 +276,9 @@ async def reactivate_user(
     if user is None:
         raise user_exceptions.UserNotFoundError()
 
-    if user.is_active:
-        logger.warning(
-            "user_activation_denied",
-            actor_id=actor_id,
-            target_user_id=target_user_id,
-            denial_reason="user_is_already_active",
-        )
+    await reactivate(db_session, actor_id=actor_id, user=user)
 
-        raise user_exceptions.UserAlreadyActiveError()
-
-    user.is_active = True
-
-    await db_session.commit()
-
-    logger.info(
-        "user_activated",
-        actor_id=actor_id,
-        target_user_id=target_user_id,
+    send_email_in_background(
+        send_account_reactivated_email(to_email=user.email),
+        email_type=EmailType.ACCOUNT_REACTIVATED,
     )
